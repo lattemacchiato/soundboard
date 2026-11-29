@@ -39,6 +39,7 @@ import kotlin.math.roundToLong
 fun SoundSegmentDialog(
     sound: Sound,
     onSave: (startMs: Long, endMs: Long?) -> Unit,
+    onPreviewStart: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var startMs by remember(sound.id) {
@@ -276,6 +277,7 @@ fun SoundSegmentDialog(
                                     previewPlayer.stop()
                                     previewPlayer.setMediaItem(mediaItem)
                                     previewPlayer.prepare()
+                                    onPreviewStart()
                                     previewPlayer.play()
                                 }
                             },
