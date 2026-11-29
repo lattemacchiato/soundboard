@@ -72,7 +72,7 @@ class SoundboardEngine(
     private val fadeFactors = mutableMapOf<String, Float>()
     private val segmentFadeFactors = mutableMapOf<String, Float>()
     private val fadingOut = mutableSetOf<String>()
-    var allowSimultaneousPlayback: Boolean = true
+    var allowSimultaneousPlayback: Boolean = false
         private set
 
     fun setAllowSimultaneousPlayback(allow: Boolean) {
@@ -93,7 +93,7 @@ class SoundboardEngine(
         release(id)
     }
 
-    private fun stopOtherPlayingSounds(exceptId: String) {
+    private fun stopOtherPlayingSounds(exceptId: String?) {
         if (allowSimultaneousPlayback) return
         _statuses.value
             .filter { (id, status) ->
@@ -101,6 +101,14 @@ class SoundboardEngine(
             }.keys
             .toList()
             .forEach(::stopImmediately)
+    }
+
+    /**
+     * Apply the current playback policy before starting an external segment preview.
+     * Paused sounds retain their playback position.
+     */
+    fun prepareSegmentPreview() {
+        stopOtherPlayingSounds(exceptId = null)
     }
 
     fun isFadingOut(id: String): Boolean = id in fadingOut

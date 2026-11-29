@@ -35,7 +35,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SmallFloatingActionButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -285,22 +284,84 @@ fun SoundboardScreen(
                         }
                     },
                 )
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.sound_loop)) },
-                    supportingContent = {
-                        Text(
-                            stringResource(
-                                if (currentSound.loop) R.string.sound_repeat_continuously else R.string.sound_play_once,
-                            ),
-                        )
-                    },
-                    trailingContent = {
-                        Switch(
-                            checked = currentSound.loop,
-                            onCheckedChange = { viewModel.setLoop(sound.id, it) },
-                        )
-                    },
-                )
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.sound_tap_behavior),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+
+                    SingleChoiceSegmentedButtonRow(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                    ) {
+                        val behaviors =
+                            listOf(
+                                TapBehavior.PAUSE_RESUME to stringResource(R.string.settings_tap_pause_resume),
+                                TapBehavior.STOP_RESTART to stringResource(R.string.settings_tap_stop_restart),
+                            )
+
+                        behaviors.forEachIndexed { index, (behavior, label) ->
+                            SegmentedButton(
+                                shape =
+                                    SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = behaviors.size,
+                                    ),
+                                selected = currentSound.tapBehavior == behavior,
+                                onClick = {
+                                    viewModel.setTapBehavior(sound.id, behavior)
+                                },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+                }
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.sound_loop),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+
+                    SingleChoiceSegmentedButtonRow(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                    ) {
+                        val loopModes =
+                            listOf(
+                                false to stringResource(R.string.sound_play_once),
+                                true to stringResource(R.string.sound_repeat_continuously),
+                            )
+
+                        loopModes.forEachIndexed { index, (loop, label) ->
+                            SegmentedButton(
+                                shape =
+                                    SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = loopModes.size,
+                                    ),
+                                selected = currentSound.loop == loop,
+                                onClick = {
+                                    viewModel.setLoop(sound.id, loop)
+                                },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+                }
                 if (currentSound.type == SoundType.FILE) {
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.sound_playback_segment)) },
@@ -364,45 +425,7 @@ fun SoundboardScreen(
                         }
                     }
                 }
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.sound_tap_behavior),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
 
-                    SingleChoiceSegmentedButtonRow(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                    ) {
-                        val behaviors =
-                            listOf(
-                                TapBehavior.PAUSE_RESUME to stringResource(R.string.settings_tap_pause_resume),
-                                TapBehavior.STOP_RESTART to stringResource(R.string.settings_tap_stop_restart),
-                            )
-
-                        behaviors.forEachIndexed { index, (behavior, label) ->
-                            SegmentedButton(
-                                shape =
-                                    SegmentedButtonDefaults.itemShape(
-                                        index = index,
-                                        count = behaviors.size,
-                                    ),
-                                selected = currentSound.tapBehavior == behavior,
-                                onClick = {
-                                    viewModel.setTapBehavior(sound.id, behavior)
-                                },
-                                label = { Text(label) },
-                            )
-                        }
-                    }
-                }
                 FadeSlider(
                     stringResource(R.string.settings_fade_in),
                     currentSound.fadeInMs,
@@ -421,6 +444,7 @@ fun SoundboardScreen(
                 onSave = { startMs, endMs ->
                     viewModel.setSegment(sound.id, startMs, endMs)
                 },
+                onPreviewStart = viewModel::prepareSegmentPreview,
                 onDismiss = { segmentTarget = null },
             )
         }

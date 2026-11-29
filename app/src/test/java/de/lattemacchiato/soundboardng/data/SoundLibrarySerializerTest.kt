@@ -45,9 +45,12 @@ class SoundLibrarySerializerTest {
         }
 
     @Test
-    fun `an empty file yields an empty board`() =
+    fun `an empty file yields the initial library`() =
         runTest {
-            assertEquals(SoundLibrary(), SoundLibrarySerializer.readFrom(ByteArrayInputStream(ByteArray(0))))
+            assertEquals(
+                SoundLibrarySerializer.defaultValue,
+                SoundLibrarySerializer.readFrom(ByteArrayInputStream(ByteArray(0))),
+            )
         }
 
     @Test
@@ -219,5 +222,79 @@ class SoundLibrarySerializerTest {
             assertEquals(25_000L, restored.find("a")?.endPositionMs)
             assertEquals(5_000L, restored.find("b")?.startPositionMs)
             assertEquals(null, restored.find("b")?.endPositionMs)
+        }
+
+    @Test
+    fun `fresh installations disable loop and simultaneous playback`() {
+        val library = SoundLibrarySerializer.defaultValue
+
+        assertEquals(false, library.defaultLoop)
+        assertEquals(false, library.allowSimultaneousPlayback)
+    }
+
+    @Test
+    fun `new sounds in a fresh installation use one-shot playback`() {
+        val library =
+            SoundLibrarySerializer.defaultValue
+                .withSound("a", "content://a", "Sound A")
+
+        assertEquals(false, library.sounds.single().loop)
+    }
+
+    @Test
+    fun `initial playback settings survive serialization round trip`() =
+        runTest {
+            val original =
+                SoundLibrarySerializer.defaultValue
+                    .withSound("a", "content://a", "Sound A")
+
+            val bytes =
+                ByteArrayOutputStream()
+                    .also {
+                        SoundLibrarySerializer.writeTo(original, it)
+                    }.toByteArray()
+
+            val restored =
+                SoundLibrarySerializer.readFrom(
+                    ByteArrayInputStream(bytes),
+                )
+
+            assertEquals(original, restored)
+            assertEquals(false, restored.defaultLoop)
+            assertEquals(false, restored.allowSimultaneousPlayback)
+            assertEquals(false, restored.sounds.single().loop)
+        }
+
+    @Test
+    fun `existing library without playback settings preserves previous defaults`() =
+        runTest {
+            val json =
+                """
+                {
+                    "boards": [
+                        {
+                            "id": "default",
+                            "name": "Default",
+                            "sounds": [
+                                {
+                                    "id": "a",
+                                    "uri": "content://a",
+                                    "name": "Sound A"
+                                }
+                            ]
+                        }
+                    ],
+                    "activeBoardId": "default"
+                }
+                """.trimIndent()
+
+            val restored =
+                SoundLibrarySerializer.readFrom(
+                    ByteArrayInputStream(json.toByteArray()),
+                )
+
+            assertEquals(true, restored.defaultLoop)
+            assertEquals(true, restored.allowSimultaneousPlayback)
+            assertEquals(true, restored.sounds.single().loop)
         }
 }

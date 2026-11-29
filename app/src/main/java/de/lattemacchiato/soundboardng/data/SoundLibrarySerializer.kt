@@ -11,7 +11,14 @@ import java.io.OutputStream
 
 object SoundLibrarySerializer : Serializer<SoundLibrary> {
     private val json = Json { ignoreUnknownKeys = true }
-    override val defaultValue = SoundLibrary()
+
+    // Fresh installations use one-shot and exclusive playback.
+    // Keep model defaults unchanged for backward-compatible deserialization.
+    override val defaultValue =
+        SoundLibrary(
+            defaultLoop = false,
+            allowSimultaneousPlayback = false,
+        )
 
     override suspend fun readFrom(input: InputStream): SoundLibrary {
         val bytes = input.readBytes()
