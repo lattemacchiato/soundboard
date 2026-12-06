@@ -1,13 +1,24 @@
 Soundboard NG is an offline soundboard for theatre, live performances and events.
 
 Features:
-* Organize audio cues on multiple boards.
-* Play, pause, resume, restart and loop sounds.
+* Organize audio cues on multiple soundboards.
+* Configure one-shot or looping playback for each sound.
+* Play, pause, resume and restart sounds.
 * Configure individual volume, tap behaviour and fade-in/fade-out.
+* Play selected audio segments with precise start and end positions.
+* Preview audio segments before saving.
+* Play entire audio folders in alphabetical or shuffled order.
+* Shuffle folder contents without repetition within each playback cycle.
 * Choose whether multiple sounds may play simultaneously.
-* Lock editing during performances.
-* Export and restore portable ZIP backups, including audio files.
+* Use performance lock mode for immediate playback and protection against accidental editing.
+* Export and import one, several or all soundboards.
+* Create portable ZIP backups including audio files and folders.
+* Restore audio to internal app storage or a selected local storage folder.
+* Export and import JSON configuration without copying audio files.
 * Light, dark and system themes.
+* English and German interface.
+
+New installations default to one-shot playback with simultaneous playback disabled. Both behaviours are configurable.
 
 Free and open source under GPL-3.0. No ads, no tracking, no account and no network connection required.
 

@@ -170,6 +170,11 @@ class SoundboardViewModel(
         }
     }
 
+    /** Apply the engine's playback policy before starting a segment preview. */
+    fun prepareSegmentPreview() {
+        engine.prepareSegmentPreview()
+    }
+
     /** Stop every playing or paused sound immediately, resetting playback state. */
     fun stopAll() {
         engine.statuses.value.keys

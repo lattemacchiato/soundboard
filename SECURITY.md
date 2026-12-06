@@ -2,25 +2,44 @@
 
 ## Reporting Vulnerabilities
 
-Do not open public issues for vulnerabilities or leaked secrets. Report
-security concerns to caleb@508.dev.
+Do not open public issues for vulnerabilities or leaked secrets.
+
+Report security concerns confidentially to the Soundboard NG maintainer
+using GitHub Private Vulnerability Reporting:
+
+https://github.com/lattemacchiato/soundboard/security/advisories/new
+
+Include the affected application version, relevant Android version,
+steps to reproduce, and potential impact where possible.
+Do not include unnecessary personal information or sensitive audio files.
 
 ## Data Handling
 
-Soundboard stores a single local JSON document listing the sounds on the
-board: for each one, the `content://` URI the user picked, a display name,
-and a volume percentage. It never copies, moves, or modifies the audio files
-themselves.
+Soundboard NG stores its soundboard configuration locally using DataStore
+and JSON. This includes soundboards, sound names, audio URI references,
+playback settings and application preferences.
 
-The app requests no `INTERNET` permission and makes no network calls, so
-there is no server-side attack surface, no telemetry, and nothing transmitted
-off-device.
+Audio files selected through the Android file picker are referenced rather
+than copied or modified.
+
+Explicit ZIP backup and restore operations can copy audio data into a
+user-selected backup file and restore audio into internal app storage or
+a selected local storage folder. JSON configuration backups contain audio
+references but not the audio data itself.
+
+The app requests no `INTERNET` permission and makes no network calls.
+It has no backend, sends no telemetry and does not transmit user data
+over the network. User-initiated exports and Android system backup
+are separate from the app's own network behaviour.
 
 Read access to picked files comes from the Storage Access Framework: the app
-holds a persistable read grant per file, taken when the sound is added and
-released when it is removed. It never requests broad storage permissions
-(`READ_EXTERNAL_STORAGE`/`READ_MEDIA_AUDIO`), so its access is limited to the
-specific files the user chose.
+holds persistable URI permissions for selected files and folders.
+Permissions are retained while any soundboard still references the URI
+and released when the last reference is removed.
+
+The app does not request broad storage permissions
+(`READ_EXTERNAL_STORAGE`/`READ_MEDIA_AUDIO`). Access is limited to the
+files and folders explicitly selected by the user.
 
 The board is excluded from Android cloud backup and device transfer, because
 those URI grants are only valid on the install that took them.

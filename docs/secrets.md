@@ -65,5 +65,5 @@ one into an issue without the user scrubbing it first.
 - `scripts/fdroid-publish.sh` stages an `fdroid/config.yml` that resolves the
   signing passwords on disk. It commits explicit paths, never `git add -A`, and
   writes a `.gitignore` next to it. Keep both properties if you touch it.
-- Report a security concern to caleb@508.dev (see `SECURITY.md`), not a
+- Report a security concern via GitHub Private Vulnerability Reporting (see `SECURITY.md`), not a
   public issue.

@@ -19,18 +19,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -95,11 +93,11 @@ fun SettingsScreen(onBack: () -> Unit) {
     val tap by app.repository.defaultTapBehavior.collectAsState(initial = TapBehavior.PAUSE_RESUME)
     val fadeIn by app.repository.defaultFadeInMs.collectAsState(initial = 0)
     val fadeOut by app.repository.defaultFadeOutMs.collectAsState(initial = 0)
-    val simultaneous by app.repository.allowSimultaneousPlayback.collectAsState(initial = true)
+    val simultaneous by app.repository.allowSimultaneousPlayback.collectAsState(initial = false)
     val theme by app.repository.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
     val defaultRowHeightLevel by app.repository.defaultRowHeightLevel
         .collectAsState(initial = 1)
-    val defaultLoop by app.repository.defaultLoop.collectAsState(initial = true)
+    val defaultLoop by app.repository.defaultLoop.collectAsState(initial = false)
 
     var rowHeightSlider by remember {
         mutableFloatStateOf(defaultRowHeightLevel.toFloat())
@@ -126,39 +124,34 @@ fun SettingsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SettingsSectionTitle(stringResource(R.string.settings_default_tap))
-            var tapMenuExpanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(
-                expanded = tapMenuExpanded,
-                onExpandedChange = { if (!locked) tapMenuExpanded = !tapMenuExpanded },
+
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                OutlinedTextField(
-                    value =
-                        when (tap) {
-                            TapBehavior.PAUSE_RESUME -> stringResource(R.string.settings_tap_pause_resume)
-                            TapBehavior.STOP_RESTART -> stringResource(R.string.settings_tap_stop_restart)
-                        },
-                    onValueChange = {},
-                    readOnly = true,
-                    enabled = !locked,
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = tapMenuExpanded) },
-                    modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                )
-                ExposedDropdownMenu(
-                    expanded = tapMenuExpanded,
-                    onDismissRequest = { tapMenuExpanded = false },
-                ) {
+                val behaviors =
                     listOf(
                         TapBehavior.PAUSE_RESUME to stringResource(R.string.settings_tap_pause_resume),
                         TapBehavior.STOP_RESTART to stringResource(R.string.settings_tap_stop_restart),
-                    ).forEach { (behavior, label) ->
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            onClick = {
-                                tapMenuExpanded = false
-                                if (!locked) scope.launch { app.repository.setDefaultTapBehavior(behavior) }
-                            },
-                        )
-                    }
+                    )
+
+                behaviors.forEachIndexed { index, (behavior, label) ->
+                    SegmentedButton(
+                        shape =
+                            SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = behaviors.size,
+                            ),
+                        selected = tap == behavior,
+                        enabled = !locked,
+                        onClick = {
+                            if (!locked) {
+                                scope.launch {
+                                    app.repository.setDefaultTapBehavior(behavior)
+                                }
+                            }
+                        },
+                        label = { Text(label) },
+                    )
                 }
             }
 
