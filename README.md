@@ -10,7 +10,7 @@ Designed for reliable audio cue playback, with flexible sound configuration and 
 - Play, pause, restart and per-sound configurable tap behaviour (Pause/Resume or Stop/Restart), with status indicators
 - Independent sound volume and per-sound fade-in/fade-out
 - Per-sound playback segments with precise start/end timestamps, preview and looping
-- Looping and optional simultaneous playback
+- Configurable one-shot or looping playback and optional simultaneous playback (both looping and simultaneous playback are disabled by default on new installations)
 - Play individual audio files or entire folders
 - Folder playback in alphabetical or shuffled order
 - Shuffle without repetition until every file has played once
@@ -20,6 +20,7 @@ Designed for reliable audio cue playback, with flexible sound configuration and 
 - JSON configuration export and import without copying audio files
 - Add imported boards to the existing configuration or replace the configuration
 - Light, dark and system appearance
+- English and German interface, following the Android system language
 - Notification permission status and shortcut to Android settings (Android 13+)
 
 ## Screenshots
@@ -78,6 +79,7 @@ Individual audio files can be configured to play only a selected portion instead
 - Set the start and end positions using the sliders or precise timestamps in `mm.ss.SSS` format.
 - Leave the end position empty to play until the end of the file.
 - Use **Preview** to audition the selected segment before saving.
+- Starting a preview stops currently playing sounds when simultaneous playback is disabled. When simultaneous playback is enabled, other sounds may continue playing.
 - Use **Reset** to restore playback of the complete file.
 - Looping repeats the selected segment rather than the complete recording.
 - Fade-in and fade-out also apply to playback segments.
