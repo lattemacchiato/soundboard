@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.7.1](https://github.com/lattemacchiato/soundboard/compare/v1.7.0...v1.7.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* address closed testing user feedback ([34201e3](https://github.com/lattemacchiato/soundboard/commit/34201e3962c54a9ceb0a178415fd643884d218ef))
+* address user feedback on playback and navigation ([e9052c6](https://github.com/lattemacchiato/soundboard/commit/e9052c6b0405965c88c7f75707b140aedc37c13a))
+* address user feedback on playback and navigation ([9967757](https://github.com/lattemacchiato/soundboard/commit/9967757b24d3f1f018cdf3cbfc7a216f464fc7df))
+
 ## [1.7.0](https://github.com/lattemacchiato/soundboard/compare/v1.6.0...v1.7.0) (2026-11-23)
 
 
