@@ -50,7 +50,7 @@ the CLI, with a device connected or emulator running:
 
 ```bash
 ./gradlew installDebug
-adb shell am start -n dev.co508.soundboard.debug/dev.co508.soundboard.MainActivity
+adb shell am start -n de.lattemacchiato.soundboardng.debug/de.lattemacchiato.soundboardng.MainActivity
 ```
 
 (Debug builds get a `.debug` application-id suffix — see `app/build.gradle.kts`
@@ -61,8 +61,17 @@ adb shell am start -n dev.co508.soundboard.debug/dev.co508.soundboard.MainActivi
 The unit tests cover pure logic only. The parts that matter most to this app
 need a real device or emulator with audio, and are checked by hand:
 
-- **Simultaneous playback** — start three sounds; all three should be audible
-  and loop without a gap at the loop point.
+- **Fresh installation defaults** — with no restored application data,
+  verify that looping and simultaneous playback are disabled.
+- **Update compatibility** — verify that updating an existing installation
+  preserves configured playback settings and existing sound tiles.
+- **Simultaneous playback enabled** — enable simultaneous playback and
+  looping for three sounds; all three should be audible and loop correctly.
+- **Simultaneous playback disabled** — start a second sound while another
+  sound is playing; the previously playing sound should stop.
+- **Segment preview** — opening the segment dialog must not interrupt
+  playback. Starting a preview stops currently playing sounds only when
+  simultaneous playback is disabled.
 - **Independent volume** — change one sound's percentage while others play;
   only that sound's level should move. Then change the device's media volume;
   all sounds should move together, keeping their relative balance.
@@ -87,12 +96,12 @@ migration step; `SoundLibrarySerializer` tolerates unknown keys and degrades
 a malformed file to an empty board. Inspect it on a debug build with:
 
 ```bash
-adb shell run-as dev.co508.soundboard.debug cat files/datastore/sound_library.json
+adb shell run-as de.lattemacchiato.soundboardng.debug cat files/datastore/sound_library.json
 ```
 
 Note the board is deliberately excluded from Android backup — the URIs it
 stores are only valid on the install that took them. See `DECISIONS.md` →
-"Reference Picked Files By URI, Never Copy".
+"Reference Picked Files By URI, Copy Audio Only During Explicit Backup And Restore".
 
 ## Workspace Scratch
 

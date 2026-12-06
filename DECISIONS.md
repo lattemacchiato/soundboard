@@ -125,7 +125,7 @@ cross-references, tags, or a play history.
 A malformed file deserializes to an empty board rather than throwing. The board
 is rebuildable in seconds, so refusing to launch would be the worse failure.
 
-## Reference Picked Files By URI, Never Copy
+## Reference Picked Files By URI, Copy Audio Only During Explicit Backup And Restore
 
 The spec asks for this explicitly, and it is also the right default: audio files
 are large, users already have them organised, and silently duplicating them into
@@ -134,8 +134,15 @@ app storage doubles disk use and creates a second copy that drifts.
 The picker uses `ACTION_OPEN_DOCUMENT` (via `OpenMultipleDocuments`), **not**
 `ACTION_GET_CONTENT` — only the former returns URIs whose read permission can
 be persisted with `takePersistableUriPermission` and survive a reboot. The
-permission is released when the sound is removed, so the app does not hoard
-grants.
+permission is released when the last reference to the URI is removed across
+all soundboards, so multiple sound tiles can safely reference the same file
+or folder without invalidating each other's access.
+
+Explicit ZIP backup and restore is an exception to the no-copy default.
+ZIP backups include associated audio data, and restoration can extract audio
+into internal app storage or a user-selected local storage folder.
+JSON configuration import and export retain audio references without copying
+audio files.
 
 The cost is that the app cannot guarantee a sound still plays: the file may be
 moved, renamed, deleted, or its grant revoked. That is surfaced honestly as a
@@ -158,13 +165,25 @@ The notification therefore reports a count ("3 sounds playing") with a single
 lives. Playback continues if the user denies `POST_NOTIFICATIONS`; only the
 notification and its Stop All are withheld.
 
-## Sounds Loop Until Paused
+## One-Shot And Simultaneous Playback Defaults
 
-Each sound loops (`REPEAT_MODE_ONE`) rather than playing once. The product is a
-soundscape mixer — rain plus a fan plus a café — where one-shot playback would
-make the play/pause toggle and the per-sound volume mixing pointless. A per-sound
-one-shot/loop toggle is a plausible later addition to the long-press sheet, which
-is why that sheet exists as a list rather than a single Delete button.
+The original Soundboard was designed primarily as a soundscape mixer, with
+continuous looping as its default behaviour.
+
+Soundboard NG also targets theatre, live performances and individual audio
+cues. Feedback from closed testing showed that automatic looping and simultaneous
+playback were confusing for new users.
+
+New installations therefore default to one-shot playback and disabled
+simultaneous playback. Both behaviours remain configurable, and existing
+persisted settings and sound configurations are preserved.
+
+Segment previews respect the simultaneous playback setting. Opening or editing
+the segment dialog does not interrupt playback. Starting a preview stops
+currently playing sounds only when simultaneous playback is disabled.
+
+Explicit segmented controls distinguish one-shot from looping playback and
+make the available tap behaviours directly visible.
 
 ## Whole Row Toggles Playback
 
@@ -174,11 +193,13 @@ easier target on a phone, and it makes the card's ripple mean something. The
 volume percentage and long-press gesture keep their own handling, so the row tap
 is unambiguous.
 
-## Navigation Drawer Over Three Flat Destinations
+## Navigation Drawer For Application Destinations
 
-The board, About, and Licenses are siblings with no hierarchy, so a
-`ModalNavigationDrawer` behind a hamburger is the right container — it scales to
-a Settings or Presets entry later without restructuring anything.
+A `ModalNavigationDrawer` behind a hamburger provides access to board
+selection, board management, settings, backup and restore, About, and Licenses.
+
+The drawer includes an explicit back arrow to return to the soundboard
+without requiring the Android system back gesture or button.
 
 Classic `navigation-compose` rather than local state, matching the sibling app.
 It costs one dependency, and buys correct system-back behaviour and
@@ -186,7 +207,7 @@ It costs one dependency, and buys correct system-back behaviour and
 screen switching gets both of those wrong by default.
 
 Unlike the sibling, the top bar is **not** hoisted into `AppScaffold`. The board
-needs a FAB and a "stop all" action that the other two screens have no use for,
+needs a FAB and a "stop all" action that the other screens have no use for,
 and hoisting would mean threading `SoundboardViewModel` up past screens that
 don't want it. Each screen renders its own `DrawerScaffold` instead, which is
 the shared top bar plus a hamburger, with slots for whatever chrome that screen
