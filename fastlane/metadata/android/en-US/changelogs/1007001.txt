@@ -1,0 +1,4 @@
+Bug Fixes:
+
+- address closed testing user feedback
+- address user feedback on playback and navigation
