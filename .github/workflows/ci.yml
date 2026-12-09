@@ -40,6 +40,9 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
+      - name: Test release version synchronization
+        run: bash scripts/test-sync-version.sh --require-symlinks
+
       # Cheap, and the failure it prevents is expensive: a versionCode that
       # does not match version.txt either blocks the release build or, worse,
       # ships a version number Play will refuse to supersede.

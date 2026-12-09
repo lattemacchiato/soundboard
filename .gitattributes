@@ -28,3 +28,11 @@
 *.zip binary
 *.apk binary
 *.gitattributes text eol=lf
+
+# Release automation: deterministic LF line endings
+*.sh text eol=lf
+/version.txt text eol=lf
+/.release-please-manifest.json text eol=lf
+/.release-please-config.json text eol=lf
+/release-please-config.json text eol=lf
+/fastlane/metadata/android/en-US/changelogs/*.txt text eol=lf
