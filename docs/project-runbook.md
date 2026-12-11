@@ -1,242 +1,216 @@
 # Soundboard NG – Projektdokumentation und Runbook
 
-**Stand:** 07.11.2026
 **Repository:** https://github.com/lattemacchiato/soundboard
 **Basis:** Fork von `508-dev/soundboard` (GPL-3.0)
-**Status:** v1.2.0 veröffentlicht und getestet; `main` und `develop` synchron
 
-> Zusammenfassung der gemeinsam erarbeiteten, bestätigten Abläufe und Entscheidungen. Bei künftigen Änderungen sind der aktuelle Quellcode und die tatsächlichen CI-Ergebnisse maßgeblich.
+Dieses Runbook beschreibt die dauerhaften Arbeitsabläufe. Aktueller Quellcode, Git-Stand und tatsächliche CI-Ergebnisse sind maßgeblich. Technische Details stehen in den verlinkten Dokumenten.
 
 ## 1. Projekt und Entwicklungsumgebung
 
-| Eigenschaft               | Wert                                              |
-|---------------------------|---------------------------------------------------|
-| Lokales Projekt           | `~/AndroidStudioProjects/soundboard`              |
-| System                    | Ubuntu 24.04, Android Studio                      |
-| Technologie               | Kotlin, Jetpack Compose, Gradle                   |
-| Referenzgerät             | Samsung Galaxy Tab A (2016), Android 8.1 / API 27 |
-| Weiteres Testgerät        | Samsung Galaxy S24                                |
-| Release Application ID    | `de.lattemacchiato.soundboardng`                  |
-| Debug Application ID      | `de.lattemacchiato.soundboardng.debug`            |
-| Stabiles Release          | `v1.2.0`                                          |
-| Installierter Debug-Stand | `1.2.0-dev`                                       |
+| Eigenschaft            | Wert                                               |
+|------------------------|----------------------------------------------------|
+| Windows                | Windows 11, `C:\dev\soundboard`                    |
+| Ubuntu                 | Ubuntu 24.04, `~/AndroidStudioProjects/soundboard` |
+| Technologie            | Kotlin, Jetpack Compose, Gradle, Media3, DataStore |
+| Referenzgerät          | Samsung Galaxy Tab A (2016), Android 8.1 / API 27  |
+| Weiteres Testgerät     | Samsung Galaxy S24                                 |
+| Release Application ID | `de.lattemacchiato.soundboardng`                   |
+| Debug Application ID   | `de.lattemacchiato.soundboardng.debug`             |
 
-Die App ist kostenlos, werbefrei, trackingfrei, Open Source und vollständig offline nutzbar. Die ursprüngliche Application ID `dev.co508.soundboard` wurde ersetzt. Release und Debug sind eigenständige Installationen mit separaten Daten und können parallel betrieben werden.
+Die App ist kostenlos, werbefrei, trackingfrei, Open Source und vollständig offline nutzbar. Release und Debug sind getrennte Installationen mit separaten Daten. Soundboard NG ist nicht Modern QuickDial; keine projektspezifischen Konfigurationen des anderen Projekts übernehmen.
 
 ## 2. Arbeitsweise und Git-Strategie
 
-**Zusammenarbeit:** In kleinen, kontrollierten Schritten arbeiten. Konkrete Bash-Befehle bereitstellen, Ausgabe abwarten und erst danach fortfahren. Neue Dateien bevorzugt mit Bash-Heredocs erstellen. Vor Umbauten Datenmodell, Audio-Engine und Abhängigkeiten prüfen.
-
-**Branches:** `main` ist stabil und veröffentlicht; `develop` dient der Integration. Features auf `feature/*`, Fehlerbehebungen auf `fix/*`, Dokumentation auf `docs/*` entwickeln. Release Please erzeugt eigene temporäre Branches.
-
-**Verbindlich:** `./gradlew check` vor jedem Commit, Merge und Release. Zusätzliche Gerätetests nach Bedarf. Beim PR von `develop` nach `main` einen **normalen Merge-Commit** verwenden, nicht Squash: Conventional Commits sollen für Release Please erhalten bleiben.
+Zu Beginn jeder Entwicklungssitzung Betriebssystem abfragen, aktuellen Branch und Arbeitsbaum prüfen und mit dem Remote synchronisieren. In kleinen Schritten arbeiten: einen konkreten Schritt ausführen, Ausgabe prüfen, erst dann fortfahren. Vor Umbauten Implementierung und Abhängigkeiten prüfen und die Lösung abstimmen. Befehle an PowerShell oder Bash anpassen; siehe [development-workstations.md](development-workstations.md).
 
 ```bash
 git branch --show-current
 git status -sb
 git fetch origin
-git log --oneline --max-count=5
-git diff --check
-./gradlew check
-./scripts/sync-version.sh --check
+git log -5 --oneline
 ```
 
-Nach v1.2.0 sind `main`, `develop` und `origin/develop` auf `e6590267e15b799634155f044f85509ef9f4fda8` synchronisiert. Die alten Release-Please-Branches wurden entfernt.
+Nur bei sauberem Arbeitsbaum und passendem Tracking-Branch `git pull --ff-only` ausführen. Lokale Änderungen und nicht zugehörige untracked Dateien erhalten; keine destruktiven Resets oder pauschalen Staging-Befehle.
 
-## 3. Vorhandene App-Funktionen und Entscheidungen
+- `main`: stabiler Release-Zweig; Änderungen ausschließlich über PRs.
+- `develop`: Integration; neue Features und Fixes auf separaten Branches vom aktuellen `develop` entwickeln.
+- Feature-/Fix-PRs nach `develop` per Squash-Merge; PR-Titel als Conventional Commit.
+- Promotion `develop` → `main` und Release-Please-PRs per normalem Merge-Commit, nicht Squash oder Rebase.
+- Release-Please-Branches nicht für Feature-Entwicklung verwenden.
 
-- Mehrere Soundboards; Anlegen, Umbenennen, Löschen und Wechseln.
-- Einzelne Sounds mit Loop oder One-Shot.
-- Ordnerwiedergabe mit alphabetischer Reihenfolge oder Shuffle ohne Wiederholung innerhalb eines Durchlaufs; bei Loop + Shuffle neue Mischung pro Durchlauf.
-- Boardwechsel stoppt alle laufenden Sounds; Fade-out stoppt und setzt die Wiedergabeposition zurück.
-- Persistenter Lock-Modus; Hamburger-Menü deaktiviert, vereinfachte Bedienelemente, unmittelbares Auslösen und Schutz gegen unbeabsichtigte Mehrfachauslösung.
-- Board-Löschen mit Bestätigung; letztes Board nicht löschbar.
-- Aktiver Boardname in der Titelzeile; Sortier-/Rearrange-Modus.
-- Backup/Restore und persistente Einstellungen.
-- Screenshots im README und unter `docs/screenshots/`.
+### Qualitätsprüfung
 
-Konkrete Klassen und Implementierungsdetails vor Änderungen erneut im Repository prüfen.
+Vor Commit, Merge und Release vollständige Qualitätsprüfung durchführen. Formatierung bei Bedarf korrigieren und Diff prüfen.
 
-## 4. Versionierung und abgeleitete Dateien
+```bash
+./gradlew ktlintFormat
+git diff --check
+bash scripts/check-all.sh
+git status -sb
+```
 
-`version.txt` ist die maßgebliche Versionsquelle; Release Please aktualisiert sie. `scripts/sync-version.sh` synchronisiert daraus:
+`check-all.sh` umfasst die Release-Skripttests, Versionskonsistenz, `./gradlew check` und Debug-Build. Unter Windows Bash-Skripte mit Git Bash ausführen. Geänderte Workflows zusätzlich mit `actionlint` prüfen. Physische Gerätetests entsprechend dem Änderungsumfang durchführen.
 
-- `versionName` und `versionCode` in `app/build.gradle.kts`.
-- `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
+Nur beabsichtigte Dateien explizit stagen, Commit prüfen und Branch pushen. Am Sitzungsende Remote-Synchronisierung und Arbeitsbaum erneut prüfen. Keine unvollständigen Änderungen auf gemeinsame Branches übertragen.
+
+## 3. Produktentscheidungen
+
+- Mehrere Boards mit unabhängigen IDs; letztes Board nicht löschbar, Löschen mit Bestätigung.
+- Einzeldateien und Ordner als unabhängige Kacheln; Mehrfachreferenzen derselben Datei oder desselben Ordners erlaubt.
+- Loop oder One-Shot, Tap-Verhalten, Lautstärke und Fades; Segmente nur für Einzeldateien.
+- Ordner alphabetisch oder Shuffle ohne Wiederholung innerhalb eines Durchlaufs; bei Loop + Shuffle neue Mischung je Durchlauf.
+- Boardwechsel stoppt alle laufenden Sounds; persistenter Lock-Modus schützt die Bedienung.
+- Offline-Importe, persistente SAF-Zugriffe, interne oder lokale externe Audioablage; keine Cloud-Abhängigkeit.
+- Vollständige und selektive ZIP-Backups; bestehende Backup-Formate berücksichtigen.
+- Deutsch und Englisch; bei Änderungen aktuelle Implementierung und Ressourcen prüfen.
+- Neue Installationen: Loop und gleichzeitige Wiedergabe standardmäßig aus; bestehende Einstellungen erhalten.
+
+Konkrete Klassen und Implementierungsdetails vor Änderungen im Repository prüfen. Funktionsumfang und Screenshots im README bzw. unter `docs/screenshots/` pflegen.
+
+## 4. Versionierung und CI
+
+`version.txt` ist die maßgebliche Versionsquelle. Release Please aktualisiert sie zusammen mit `.release-please-manifest.json` und `CHANGELOG.md`. `scripts/sync-version.sh` erzeugt die abgeleiteten Gradle-Versionen und den englischen Fastlane-Changelog.
 
 ```text
 versionCode = MAJOR * 1000000 + MINOR * 1000 + PATCH
 ```
 
-Für v1.2.0: `versionCode = 1002000`, `versionName = "1.2.0"`; Debug verwendet `1.2.0-dev`.
-
 ```bash
-./scripts/sync-version.sh
-./scripts/sync-version.sh --check
-./scripts/sync-version.sh --print
+bash scripts/sync-version.sh --print
+bash scripts/sync-version.sh --check
+bash scripts/sync-version.sh --check --expect-version X.Y.Z
 ```
 
-**F-Droid:** `versionCode` und `versionName` müssen als einfache Literale auf eigenen Zeilen in `app/build.gradle.kts` stehen. Ein Build aktualisiert keine bereits installierte App: Die APK muss danach installiert werden.
+`X.Y.Z` durch die tatsächliche Version ersetzen. Ohne Modusargument schreibt das Skript die abgeleiteten Dateien; `--print` ist keine vollständige Konsistenzprüfung. Versionsangaben in Gradle bleiben einfache Literale für F-Droid. Keine manuellen Versionssprünge bei Feature-Entwicklung.
 
-## 5. CI, Branch Protection und Release Please
+CI prüft Skriptregressionen, Versionskonsistenz, ktlint, Unit-Tests, Android Lint und Debug-Build. Pflichtchecks für `main`: `build` und `conventional-commit`; Strict Checks aktiviert, PR erforderlich, derzeit keine verpflichtenden Reviews. Maßgeblich sind die tatsächlichen Repository-Einstellungen.
 
-### CI und Branch Protection
+Details: [github-workflows.md](github-workflows.md), [deployment.md](deployment.md), [secrets.md](secrets.md).
 
-`.github/workflows/ci.yml` prüft unter anderem Versionskonsistenz, ktlint, Unit-Tests, Android Lint und Debug-Build. Erforderliche Statuschecks für `main`: `build` und `conventional-commit`. Pull Request erforderlich, derzeit 0 verpflichtende Reviews, Strict Checks aktiviert.
+## 5. Release-Ablauf
 
-**Fallstrick:** Mit `GITHUB_TOKEN` erzeugte Bot-Pushes lösen reguläre PR-/Push-Checks nicht zwingend erneut aus. Ein `workflow_dispatch` ersetzt keinen verpflichtenden PR-Statuscheck. Die vollautomatische Release-PR-Synchronisierung ist daher zurückgestellt.
+### Rollout-Hinweis
 
-### Release-Please-Konfiguration
+Die neue Release-Automatisierung ist implementiert, aber noch nicht produktiv validiert. Vor Integration in `main` lokale und GitHub-CI-Prüfungen abschließen und `RELEASE_PLEASE_TOKEN` bereitstellen. Repository-weite Actions-Sicherheitseinstellungen erst nach Integration der angepassten Workflows aktivieren. Bis dahin gilt das bisherige manuelle Verfahren. Die vollständige Automatisierung beim nächsten regulären Release prüfen; keine künstlichen Releases erzeugen.
 
-- `release-please-config.json`: `release-type: simple`, `separate-pull-requests: true`, Tags `vX.Y.Z`.
-- `.release-please-manifest.json`: nach v1.2.0 auf `1.2.0`.
-- `CHANGELOG.md` und `version.txt` werden durch Release Please aktualisiert.
+### A – Integration und Promotion
 
-### Verbindlicher halbautomatischer Release-Ablauf
+1. Features getestet und per Squash-PR in `develop` integrieren.
+2. `develop` synchronisieren, Quality Gate ausführen, Release-Umfang prüfen.
+3. PR `develop` → `main` mit Conventional-Commit-Titel erstellen; Pflichtchecks abwarten.
+4. Normalen Merge-Commit verwenden. Kein direkter Push nach `main`.
 
-**A – `develop` nach `main`**
+### B – Release Please
 
-1. Feature-Branches nach Tests in `develop` integrieren.
-2. Auf `develop` `./gradlew check` ausführen.
-3. PR von `develop` nach `main` erstellen; CI und Conventional-Commit-Check abwarten.
-4. PR mit **Create a merge commit** mergen, nicht squashen.
+1. Release-Please-Lauf und erzeugten bzw. aktualisierten Release-PR prüfen.
+2. Automatische Synchronisierung der Gradle-Version und des Fastlane-Changelogs abwarten.
+3. PR-Diff einschließlich Release-Notes prüfen; keine unerwarteten Dateien akzeptieren.
+4. `build` und `conventional-commit` für den aktuellen Head-Commit abwarten. Ein initialer CI-Fehler vor dem Sync-Commit ist möglich; ältere Checks ersetzen keine aktuellen Checks.
+5. Release-PR per normalem Merge-Commit mergen; erfolgreichen Release-Please-Lauf, Tag und GitHub-Release kontrollieren.
 
-**B – Release-Please-PR**
+```bash
+gh run list --workflow release-please.yml --limit 5
+gh pr list --base main --state open
+gh pr view 42 --json number,title,headRefOid,statusCheckRollup
+gh pr checks 42 --watch
+```
 
-5. Den von Release Please erzeugten Release-PR und dessen **tatsächlichen Branch-Namen** prüfen (bei v1.2.0: `release-please--branches--main--components--soundboard-ng`).
-6. Branch lokal auschecken; `./scripts/sync-version.sh` und `./scripts/sync-version.sh --check` ausführen.
-7. `./gradlew check` ausführen, abgeleitete Versionsdateien committen und pushen.
-8. Pflichtchecks `build` und `conventional-commit` abwarten.
-9. Release-PR mit normalem Merge-Commit mergen. Release Please erstellt Tag, Changelog und GitHub-Release.
+`42` durch die tatsächliche PR-Nummer ersetzen. Bei Sync-Fehler Ursache beheben und gegebenenfalls Recovery starten:
 
-**C – Release-Stand lokal synchronisieren**
+```bash
+gh workflow run sync-release-version.yml --ref main -f pr_number=42
+```
+
+Keine Force-Pushes, keine Umgehung der Pflichtchecks und kein manueller CI-Dispatch als Ersatz. PAT-Fehler nach [secrets.md](secrets.md) behandeln.
+
+### C – Release-Stand lokal synchronisieren
 
 ```bash
 git switch main
 git pull --ff-only origin main
 git fetch origin --tags
-git log -1 --oneline
-git show -s --oneline vX.Y.Z
 git status -sb
+git rev-parse HEAD
+git rev-parse 'vX.Y.Z^{commit}'
+bash scripts/sync-version.sh --check --expect-version X.Y.Z
+bash scripts/check-all.sh
 ```
 
-Vor dem APK-Build sicherstellen, dass HEAD auf dem veröffentlichten Tag steht; bei inzwischen weiteren Commits ausdrücklich vom Release-Tag bauen. Danach signierte APK bauen, prüfen und auf dem Referenzgerät testen (Abschnitt 6).
+Version ersetzen. HEAD muss dem Release-Tag entsprechen; bei inzwischen weiterentwickeltem `main` einen sauberen Checkout des Tags verwenden. Erst danach Produktionsartefakte bauen.
 
-**D – Veröffentlichung und Nachbereitung**
+## 6. Lokale Release-Abnahme und Veröffentlichung
 
-10. Getestete APK unter `Soundboard-NG-vX.Y.Z.apk` als Asset zum bestehenden Release hochladen.
-11. GitHub-Asset und Release-Status kontrollieren.
-12. `develop` per geprüftem Fast-Forward auf `main` bringen, `./gradlew check`, dann pushen.
-13. Vollständig gemergte, nicht mehr benötigte Release-Please-Branches prüfen und löschen.
-14. Debug-APK neu bauen und auf dem S24 installieren; beide Versionen kontrollieren.
+### Signierung und Build
+
+Bestehenden Produktionskeystore verwenden; lokale Konfiguration über `keystore.properties` oder unterstützte Umgebungsvariablen. Keine Signierdaten in GitHub Actions übertragen. Siehe [secrets.md](secrets.md).
 
 ```bash
-gh pr view <NUMMER> --json state,mergeable,reviewDecision,statusCheckRollup
-gh run list --workflow=release-please.yml --limit 5
-gh release view vX.Y.Z --json tagName,isDraft,isPrerelease,assets
-```
-
-**Hinweis:** `isLatest` ist in der verwendeten `gh release view --json`-Version kein unterstütztes Feld.
-
-## 6. Signierte Release-APK: Bau, Prüfung, Installation, Veröffentlichung
-
-### Signierung
-
-Die Release-Signierung in `app/build.gradle.kts` verwendet lokal `keystore.properties`, alternativ `SOUNDBOARD_KEYSTORE_*`-Umgebungsvariablen in CI. Historischer Keystore-Pfad: `~/AndroidSigning/soundboard-ng-release.jks`, Alias `soundboard-ng`.
-
-**Unbedingt denselben Keystore für Updates verwenden.** Keystore, private Schlüssel und Passwörter niemals committen oder veröffentlichen. Ohne Signierdaten kann ein unsignierter Release-Build entstehen; den Signaturstatus daher immer explizit prüfen.
-
-### APK bauen und Signatur prüfen
-
-```bash
-export ANDROID_HOME="$HOME/Android/Sdk"
-export ANDROID_SDK_ROOT="$ANDROID_HOME"
-
-./gradlew check
-./gradlew assembleRelease
-
+./gradlew clean assembleRelease bundleRelease
 APK=app/build/outputs/apk/release/app-release.apk
+AAB=app/build/outputs/bundle/release/app-release.aab
 cat app/build/outputs/apk/release/output-metadata.json
-
-APKSIGNER="$(find "$HOME/Android/Sdk/build-tools" \
-  -name apksigner -type f | sort -V | tail -n 1)"
+APKSIGNER="$(find "$HOME/Android/Sdk/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
 "$APKSIGNER" verify --verbose --print-certs "$APK"
+jarsigner -verify -verbose -certs "$AAB"
+keytool -printcert -jarfile "$AAB"
 ```
 
-Für v1.2.0 bestätigt: `Verifies`, v2-Signatur `true`, ein Signierer, RSA 4096 Bit, Zertifikats-SHA-256 `9d9c85cd80039d1528a5cfeb4824bc9bc52cd0c0d93a57ad4f07ad371479a5b0`. v1-Signatur ist nicht vorhanden, für Android 8.1 jedoch nicht erforderlich. Die Java-Warnungen zur nativen Bibliotheksladung waren nicht kritisch.
+Bash-Beispiel für Ubuntu; unter Windows SDK-Pfad und Befehle entsprechend anpassen. APK und AAB auf erwartete Version, Package-ID und Signieridentität prüfen. APK-Signaturschema v2 genügt für Android 8.1. Warnungen des Signaturwerkzeugs von tatsächlichen Prüffehlern unterscheiden.
 
-### Update auf Galaxy Tab A und Regressionstest
+Historisch bestätigter Release-Zertifikatsfingerabdruck (SHA-256): `9d9c85cd80039d1528a5cfeb4824bc9bc52cd0c0d93a57ad4f07ad371479a5b0`. Mit dem tatsächlich verwendeten Produktionszertifikat abgleichen; Play App Signing kann eine andere Signieridentität verwenden.
+
+### Physische Gerätetests
 
 ```bash
 adb devices
-adb shell dumpsys package de.lattemacchiato.soundboardng \
-  | grep -E 'versionCode=|versionName='
-adb install -r app/build/outputs/apk/release/app-release.apk
-adb shell dumpsys package de.lattemacchiato.soundboardng \
-  | grep -E 'versionCode=|versionName='
+adb shell dumpsys package de.lattemacchiato.soundboardng | grep -E 'versionCode=|versionName='
+adb install -r "$APK"
+adb shell dumpsys package de.lattemacchiato.soundboardng | grep -E 'versionCode=|versionName='
 ```
 
-`-r` aktualisiert die bestehende App bei kompatibler Application ID und Signatur unter Erhalt der App-Daten. **Bei `INSTALL_FAILED_UPDATE_INCOMPATIBLE` keinesfalls deinstallieren**, sondern zuerst die Signaturursache untersuchen.
+Bei mehreren Geräten `adb -s <SERIENNUMMER>` verwenden. Bei `INSTALL_FAILED_UPDATE_INCOMPATIBLE` nicht deinstallieren, sondern Signatur und Datensicherung prüfen.
 
-**Verbindliche sechs Regressionstests auf dem Galaxy Tab A:**
+Verbindliche Regressionstests auf dem Galaxy Tab A:
 
-1. Vorhandene Soundboards, Sounds und Einstellungen erhalten.
+1. Update erfolgreich, erwartete Version, vorhandene Boards, Sounds und Einstellungen erhalten.
 2. Einzelne Sounds abspielen und stoppen.
 3. Ordnerwiedergabe einschließlich Shuffle ohne Wiederholung.
 4. Boardwechsel und Stop-All.
-5. Lock-Modus mit unmittelbarer Auslösung, ohne unbeabsichtigte Mehrfachauslösung.
-6. Backup-/Restore-Bildschirm öffnen; Einstellungen kontrollieren (kein Restore notwendig).
+5. Lock-Modus und Schutz gegen unbeabsichtigte Mehrfachauslösung.
+6. Backup-/Restore-Bildschirm und Einstellungen prüfen.
+7. Vollständiges ZIP-Backup mit Ordnersounds erstellen und außerhalb der App sichern; Restore kontrolliert durchführen und Wiedergabe prüfen. Vor einem Restore produktive Daten sichern.
+8. Release-spezifische Regressionstests durchführen und dokumentieren.
 
-Für v1.2.0 wurden alle sechs Prüfungen erfolgreich durchgeführt.
+### GitHub und Google Play
 
-### Getestete APK als GitHub-Asset veröffentlichen
-
-```bash
-VERSION=1.2.0
-cp app/build/outputs/apk/release/app-release.apk \
-  "app/build/outputs/apk/release/Soundboard-NG-v${VERSION}.apk"
-
-sha256sum app/build/outputs/apk/release/app-release.apk \
-  "app/build/outputs/apk/release/Soundboard-NG-v${VERSION}.apk"
-```
-
-Die Prüfsummen müssen identisch sein. Die APK gehört als **Asset zum bestehenden GitHub-Release**, nicht als Binärdatei ins Repository. Upload per **Edit release → Asset hinzufügen → Update release** oder:
+Nur die tatsächlich getestete APK veröffentlichen. Beispiel in Bash:
 
 ```bash
-gh release upload "v$VERSION" \
-  "app/build/outputs/apk/release/Soundboard-NG-v${VERSION}.apk"
-
-gh release view "v$VERSION" \
-  --json tagName,isDraft,isPrerelease,assets \
-  --jq '{tag: .tagName, draft: .isDraft, prerelease: .isPrerelease, assets: [.assets[] | {name: .name, size: .size}]}'
+VERSION=$(cat version.txt)
+mkdir -p dist
+cp "$APK" "dist/Soundboard-NG-v${VERSION}.apk"
+sha256sum "$APK" "dist/Soundboard-NG-v${VERSION}.apk"
+gh release upload "v$VERSION" "dist/Soundboard-NG-v${VERSION}.apk"
+gh release view "v$VERSION" --json tagName,isDraft,isPrerelease,assets
 ```
 
-Für v1.2.0 wurde `Soundboard-NG-v1.2.0.apk` (2.338.545 Bytes) veröffentlicht: https://github.com/lattemacchiato/soundboard/releases/tag/v1.2.0
+Prüfsummen müssen übereinstimmen. Keine Binärdateien committen, kein `--clobber` ohne ausdrückliche Entscheidung. AAB manuell über Play Console in den vorgesehenen Track hochladen; Release-Notes, Rollout und Warnungen prüfen. Einreichung, Freigabe und tatsächliche Verfügbarkeit getrennt dokumentieren. F-Droid bleibt ein separater Veröffentlichungsweg.
 
-### `develop` nach dem Release synchronisieren
+## 7. Release-Abschluss und Synchronisierung
+
+`main` aktualisieren und die Release-Metadaten nach `develop` zurückführen. Zunächst prüfen:
 
 ```bash
 git fetch origin
 git switch develop
+git pull --ff-only origin develop
 git status -sb
 git merge-base --is-ancestor develop origin/main
-echo "Fast-Forward möglich (0=ja, 1=nein): $?"
 ```
 
-Nur bei Rückgabewert 0:
+Bei Rückgabewert 0 ist ein Fast-Forward technisch möglich. Für die Rückführung den vereinbarten PR-Prozess `main` → `develop` mit normalem Merge verwenden, sofern eine Integration erforderlich ist; nicht squashen. Ein PR-Merge kann einen zusätzlichen Merge-Commit erzeugen, daher müssen beide Branches nicht dieselbe SHA haben. Bei Konflikten Release-Metadaten erhalten, Änderungen prüfen und Quality Gate wiederholen. Keine gemeinsamen Branches zurücksetzen oder force-pushen.
 
-```bash
-git merge --ff-only origin/main
-./gradlew check
-git status -sb
-git push origin develop
-
-git rev-parse main
-git rev-parse develop
-git rev-parse origin/develop
-```
-
-Vollständig gemergte Release-Please-Branches identifizieren und **erst nach Prüfung** löschen:
+Nach Integration lokale Branches mit dem Remote synchronisieren und Versionskonsistenz prüfen. Vollständig gemergte Release-Branches identifizieren:
 
 ```bash
 git fetch origin --prune
@@ -244,113 +218,73 @@ git branch -a | grep release-please
 git branch -r --merged origin/main | grep release-please
 ```
 
-### Release und Debug parallel auf Samsung S24
+Nur nach Prüfung nicht mehr benötigte Branches löschen. Auf dem zweiten Entwicklungsrechner vor der nächsten Sitzung ebenfalls synchronisieren.
+
+Debug-APK neu bauen und auf dem S24 installieren, sofern Teil der Release-Abnahme:
 
 ```bash
-# Release (v1.2.0)
-adb install -r app/build/outputs/apk/release/app-release.apk
-
-# Debug neu bauen UND installieren
 ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-
-# Installierte Versionen prüfen
-adb shell dumpsys package de.lattemacchiato.soundboardng \
-  | grep -E 'versionCode=|versionName='
-adb shell dumpsys package de.lattemacchiato.soundboardng.debug \
-  | grep -E 'versionCode=|versionName='
+adb shell dumpsys package de.lattemacchiato.soundboardng | grep -E 'versionCode=|versionName='
+adb shell dumpsys package de.lattemacchiato.soundboardng.debug | grep -E 'versionCode=|versionName='
 ```
 
-Erwartet: Release `1.2.0` (`1002000`), Debug `1.2.0-dev` (`1002000`). Ein Build allein aktualisiert **nicht** die installierte App. Der APK-Dateiname ist für Updates unerheblich; entscheidend sind Application ID, Versionscode und Signatur. Bei mehreren verbundenen Geräten `adb -s <SERIENNUMMER>` verwenden.
+Build und Installation sind getrennte Schritte. Release- und Debug-Version anhand des tatsächlichen Builds prüfen.
 
-## 7. Abgeschlossenes Feature: „Play Folder“
+## 8. Backlog und Projektpflege
 
-Mit v1.2.0 veröffentlicht: Ordnerauswahl über das Android Storage Access Framework, persistenter Ordnerzugriff, alphabetische Reihenfolge und Shuffle ohne Wiederholung je Durchlauf. Loop gilt für den gesamten Ordnerdurchlauf, bei Loop + Shuffle wird für jeden Durchlauf neu gemischt. Die Ordnerwiedergabe folgt den bestehenden Stopp-Regeln bei Boardwechsel. Tests für Shuffle und Ordnerdatenmodell sind vorhanden.
+Das Runbook ist keine historische Release-Liste. Erledigte Features anhand von `CHANGELOG.md` und aktuellem Code nachvollziehen. Offene Aufgaben und User-Feedback separat mit stabilen IDs und abgestimmter Priorität pflegen. Release-Automatisierung erst nach produktiver Validierung als vollständig abgeschlossen markieren. Lokale Signierung, Gerätetests und kontrollierte Veröffentlichung bleiben bewusst manuell.
 
-Für Erweiterungen die aktuelle Implementierung in Datenmodell, Audio-Engine und UI prüfen.
-
-## 8. Backlog
-
-| Thema                                                        | Stand                                             |
-|--------------------------------------------------------------|---------------------------------------------------|
-| Play Folder                                                  | Mit v1.2.0 veröffentlicht                         |
-| Performance Lock Mode                                        | Mit v1.2.0 veröffentlicht                         |
-| Automatische Synchronisierung der Release-PR-Versionsdateien | Zurückgestellt                                    |
-| CI-Trigger nach automatischem Bot-Commit                     | Teil der zurückgestellten Release-Automatisierung |
-| Signierte APK automatisch an GitHub-Release anhängen         | Zurückgestellt; manueller Upload Pflicht          |
-| Kotlin-Deprecation `Modifier.menuAnchor()`                   | Technische Wartung, offen                         |
-| F-Droid-Veröffentlichung                                     | Weiterhin Projektziel                             |
-| Erneute Upstream-Contribution / Merge-Angebot an `508-dev`   | Später erneut prüfen                              |
-| Weitere Features                                             | Nach jeder Implementierung gemeinsam priorisieren |
-
-Für eine spätere Vollautomatisierung wurden Fine-Grained PAT oder GitHub-App-Token diskutiert. Noch nicht umgesetzt.
-
-## 9. Wichtigste Erkenntnisse
-
-1. Ein erfolgreicher Release-Please-Lauf bedeutet **nicht**, dass eine installierbare APK als Asset vorliegt.
-2. Release Please aktualisiert `version.txt`; abgeleitete Dateien werden weiterhin mit `sync-version.sh` synchronisiert.
-3. `GITHUB_TOKEN`-Folge-Workflows und verpflichtende PR-Checks erfordern besondere Sorgfalt.
-4. Conventional Commits durch normale Merge-Commits für Release Please erhalten.
-5. `./gradlew check` vor jedem Commit, Merge und Release ausführen.
-6. F-Droid benötigt Versionsangaben als Literale in Gradle.
-7. Release und Debug sind getrennte Installationen.
-8. Für Updates muss der ursprüngliche Release-Signierschlüssel erhalten bleiben.
-9. Signaturen explizit mit `apksigner` prüfen; Dateiname allein ist kein Signaturnachweis.
-10. Build und Installation sind getrennte Schritte; Debug nach dem Release neu bauen **und** installieren.
-11. Nach Release `develop` synchronisieren und alte Release-Branches prüfen.
-12. `docs/deployment.md` enthält teilweise ältere Verfahren; aktuelle Workflows und GitHub-Ausgaben haben Vorrang.
-
-## 10. Release-Checkliste
+## 9. Release-Checkliste
 
 ### Vorbereitung
 
-- [ ] Features getestet und in `develop` integriert
-- [ ] `./gradlew check` erfolgreich
-- [ ] PR `develop` → `main`, Pflichtchecks grün
-- [ ] Normaler Merge-Commit, kein Squash
+- [ ] Arbeitsumgebung und Branches synchronisiert; Release-Umfang geprüft
+- [ ] Feature-PRs integriert; vollständiges Quality Gate erfolgreich
+- [ ] PR `develop` → `main`, Pflichtchecks grün, normaler Merge
 
 ### Release Please
 
-- [ ] Release-PR erstellt und korrekter Branch ausgecheckt
-- [ ] `./scripts/sync-version.sh` ausgeführt
-- [ ] `./scripts/sync-version.sh --check` erfolgreich
-- [ ] `./gradlew check` erfolgreich
-- [ ] Abgeleitete Dateien committet und gepusht
-- [ ] Pflichtchecks `build` und `conventional-commit` grün
-- [ ] Release-PR gemergt; Tag und GitHub-Release vorhanden
+- [ ] PAT verfügbar; Release Please und automatische Synchronisierung erfolgreich
+- [ ] Release-PR-Diff und Fastlane-Notes geprüft
+- [ ] `build` und `conventional-commit` für aktuellen Head grün
+- [ ] Release-PR normal gemergt; Tag und GitHub-Release vorhanden
 
-### APK und Gerätetests
+### Artefakte und Abnahme
 
-- [ ] Lokaler `main` entspricht Release-Tag
-- [ ] `./gradlew check` erfolgreich
-- [ ] Signierte Release-APK gebaut
-- [ ] APK-Version und v2-Signatur geprüft
-- [ ] Update auf Galaxy Tab A erfolgreich; App-Daten erhalten
-- [ ] Alle sechs Regressionstests erfolgreich
-- [ ] Getestete APK als `Soundboard-NG-vX.Y.Z.apk` kopiert
-- [ ] SHA-256-Prüfsummen identisch
-- [ ] APK als GitHub-Release-Asset hochgeladen und kontrolliert
+- [ ] Lokaler Build-Stand entspricht Release-Tag; Quality Gate erfolgreich
+- [ ] Signierte APK und für Play vorgesehenes AAB gebaut und geprüft
+- [ ] Version, Package-ID und Signieridentität bestätigt
+- [ ] Physisches Update und Regressionstests erfolgreich; Daten erhalten
+- [ ] Getestete APK kopiert; SHA-256 identisch
+- [ ] GitHub-Asset hochgeladen und kontrolliert
+- [ ] Falls vorgesehen: AAB in richtigen Play-Track eingereicht; Status dokumentiert
 
 ### Abschluss
 
-- [ ] `develop` per geprüftem Fast-Forward synchronisiert
-- [ ] `./gradlew check` auf `develop` erfolgreich
-- [ ] `develop` gepusht
-- [ ] Alte Release-Please-Branches geprüft und bereinigt
-- [ ] Debug-APK neu gebaut und auf S24 installiert
-- [ ] Release- und Debug-Versionsnummern geprüft
-- [ ] Runbook und Backlog aktualisiert
+- [ ] Release-Metadaten nach `develop` integriert; Quality Gate erfolgreich
+- [ ] Lokale Branches und Remote synchronisiert
+- [ ] Alte Release-Branches geprüft und gegebenenfalls bereinigt
+- [ ] Falls vorgesehen: Debug-APK neu gebaut, installiert und Version geprüft
+- [ ] Release-Abnahme, Veröffentlichungsstatus und Backlog aktualisiert
 
-## 11. Wichtige Dateien
+## 10. Wichtige Dateien
 
-- `docs/deployment.md` – ergänzende Deployment-Dokumentation (teils älter)
-- `.github/workflows/ci.yml` – CI
-- `.github/workflows/release-please.yml` – Release Please
-- `.github/workflows/sync-release-version.yml` – Release-Version-Synchronisierung (aktuellen Einsatz prüfen)
-- `release-please-config.json` – Release-Konfiguration
-- `.release-please-manifest.json` – Release-Manifest
-- `version.txt` – Versionsquelle
-- `scripts/sync-version.sh` – abgeleitete Versionsdateien
-- `app/build.gradle.kts` – Android-Konfiguration und Signierung
-- `CHANGELOG.md` – Release-Änderungen
-- `docs/screenshots/` – App-Screenshots
+| Datei                                                             | Zweck                                                |
+|-------------------------------------------------------------------|------------------------------------------------------|
+| `docs/deployment.md`                                              | Detaillierte Release- und Veröffentlichungsanleitung |
+| `docs/github-workflows.md`                                        | CI und Release-Architektur                           |
+| `docs/secrets.md`                                                 | PAT, Signierung und Recovery                         |
+| `docs/supply-chain.md`                                            | Supply-Chain-Sicherheit                              |
+| `docs/development-workstations.md`                                | Windows-/Ubuntu-Arbeitsumgebung                      |
+| `docs/development.md`, `docs/tooling.md`                          | Entwicklung und Werkzeuge                            |
+| `.github/workflows/ci.yml`                                        | CI-Qualitätsprüfung                                  |
+| `.github/workflows/pr-title.yml`                                  | Conventional-Commit-PR-Titel                         |
+| `.github/workflows/release-please.yml`                            | Release-Management                                   |
+| `.github/workflows/sync-release-version.yml`                      | Automatischer Sync und Recovery                      |
+| `release-please-config.json`, `.release-please-manifest.json`     | Release-Konfiguration und Manifest                   |
+| `version.txt`, `CHANGELOG.md`                                     | Release-Version und Änderungen                       |
+| `scripts/sync-version.sh`, `scripts/sync-release-pr.sh`           | Versionssync und PR-Validierung                      |
+| `scripts/test-sync-version.sh`, `scripts/test-sync-release-pr.sh` | Regressionstests                                     |
+| `scripts/check-all.sh`                                            | Lokales Quality Gate                                 |
+| `app/build.gradle.kts`                                            | Android-Konfiguration und Signierung                 |

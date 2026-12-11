@@ -1,12 +1,18 @@
 # Deployment — Soundboard NG
 
-This document distinguishes the **current, tested release procedure** from optional or planned distribution channels. The procedure below was exercised for **v1.3.1 on 2026-11-09**.
+Release management and derived version synchronization are automated through GitHub Actions. Android signing, physical-device acceptance and binary publication remain local maintainer operations.
+
+See [github-workflows.md](github-workflows.md) and [secrets.md](secrets.md).
+
+## Rollout status
+
+The new automation is implemented but has not completed production validation. Complete local and CI validation, provision `RELEASE_PLEASE_TOKEN`, integrate the workflows into `main`, and activate the planned Actions security settings. Validate the complete procedure during the next legitimate release; do not create artificial releases. Until integration into `main`, the previous manual procedure remains in effect.
 
 ## Release policy
 
 - Develop each change on a separate feature or fix branch.
-- Run `./gradlew check` before commits, merges, and releases.
-- Merge completed changes into `develop`; prepare releases by merging `develop` into `main`.
+- Run the full quality gate (`bash scripts/check-all.sh`) before commits, merges, and releases.
+- Squash-merge feature PRs into `develop`; promote `develop` to `main` through a PR with a normal merge commit.
 - Use **normal merge commits** for release PRs (do not squash or rebase them).
 - A push to `main` starts Release Please. The release is created only after its release PR is merged.
 - Do not publish an APK until a **signed release build** has been installed and smoke-tested on a physical device.
@@ -14,102 +20,88 @@ This document distinguishes the **current, tested release procedure** from optio
 
 ## 1. Finish a feature or fix
 
-On its feature/fix branch, inspect the changes and run the full check:
+On the feature or fix branch, run:
 
 ```bash
-./gradlew check
+bash scripts/check-all.sh
 git diff --check
 git status -sb
 ```
 
-Commit and push the feature branch, then merge it into `develop` using the agreed PR workflow. Before merging, confirm the relevant checks pass. Keep `develop` as the integration branch; do not release directly from a feature branch.
+The quality gate includes release script regression tests, derived version consistency, `./gradlew check` and a debug APK build. See [development-workstations.md](development-workstations.md) for workstation-specific commands.
+
+Commit and push the branch, open a PR targeting `develop` with a Conventional Commit title, and squash-merge after validation. Do not release directly from a feature branch.
 
 ## 2. Promote `develop` to `main`
 
-After verifying the changes on `develop`, update `main` and merge:
-
 ```bash
-git switch main
-git pull --ff-only origin main
+git switch develop
 git fetch origin
-git merge --no-ff origin/develop
-./gradlew check
+git pull --ff-only origin develop
+bash scripts/check-all.sh
 git status -sb
-git push origin main
+git log --oneline origin/main..origin/develop
+git diff --stat origin/main...origin/develop
+gh pr create --base main --head develop
 ```
 
-Resolve any conflicts and rerun the checks before pushing. **The push to `main` triggers Release Please**; merely merging to `develop` does not.
+Use a Conventional Commit PR title. Review the PR, resolve conflicts and repeat applicable checks. Merge using a normal merge commit, not squash or rebase. Do not push directly to `main`. The resulting push triggers Release Please.
 
 ## 3. Prepare the Release Please PR
 
-Release Please opens a PR similar to `chore(main): release X.Y.Z`. It updates the release manifest, `version.txt`, and `CHANGELOG.md` according to the Conventional Commits merged since the last release.
+Release Please creates or updates a PR titled `chore(main): release X.Y.Z`, updating `version.txt`, `.release-please-manifest.json` and `CHANGELOG.md`.
 
-**Current manual step:** the bot-created release PR may show required checks such as `build` and `conventional-commit` as *Expected / Waiting for status to be reported*. In the v1.3.1 release, a human-authored push to the release branch triggered these checks.
+The Release Please workflow invokes the reusable synchronization workflow. It validates the PR, checks out its exact head commit and uses trusted scripts from `main` to synchronize `app/build.gradle.kts` and `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. If necessary, it commits and pushes the derived files using the release PAT. No local synchronization commit is required.
 
-Fetch and check out the actual branch shown in the PR (example for v1.3.1):
-
-```bash
-git fetch origin
-git switch --track origin/release-please--branches--main--components--soundboard-ng
-```
-
-If the branch already exists locally, use `git switch <branch-name>` and `git pull --ff-only` instead. Do not assume the branch name will always remain identical.
-
-Synchronize Android and Fastlane versions:
+### Verify automatic synchronization
 
 ```bash
-bash scripts/sync-version.sh
-git status --short
-git diff --stat
-git diff
+gh run list --workflow release-please.yml --limit 5
+gh pr list --base main --state open
 ```
 
-Check the newly generated Fastlane changelog explicitly, because an untracked file does not appear in `git diff`:
+Inspect the relevant run and release PR, replacing the example number with the actual PR number:
 
 ```bash
-cat fastlane/metadata/android/en-US/changelogs/<versionCode>.txt
+gh pr view 42 --json number,title,headRefName,headRefOid,statusCheckRollup
+gh pr diff 42 --name-only
+gh pr checks 42 --watch
 ```
 
-Replace `<versionCode>` with the actual generated number (for v1.3.1: `1003001`). Inspect the changelog and ensure the versionName/versionCode correspond to `version.txt`.
+Confirm that Release Please and synchronization succeeded, the version and Fastlane notes are correct, no unexpected files changed, and `build` and `conventional-commit` pass for the current PR head. Review the actual PR diff, including the generated changelog.
 
-Run formatting and quality checks:
+Initial CI may fail before synchronization finishes. The synchronization commit triggers new PR checks. Older failed or cancelled runs do not justify bypassing checks on the current head.
+
+### Recover from failed synchronization
+
+Inspect the failed job and correct its cause. See [secrets.md](secrets.md) for authentication recovery. Dispatch the same synchronization logic manually from `main`, replacing 42 with the actual PR number:
 
 ```bash
-./gradlew :app:ktlintTestSourceSetFormat
-./gradlew :app:ktlintMainSourceSetFormat
-git diff --check
-./gradlew check
-git status --short
+gh workflow run sync-release-version.yml --ref main -f pr_number=42
+gh run list --workflow sync-release-version.yml --limit 5
 ```
 
-Review any unexpected formatting changes. Stage **only the intended version-related files** (typically `app/build.gradle.kts` and the new Fastlane changelog), then commit and push:
-
-```bash
-git add app/build.gradle.kts fastlane/metadata/android/en-US/changelogs/<versionCode>.txt
-git diff --cached --check
-git commit -m "chore(release): sync Android version for X.Y.Z"
-git push origin HEAD
-```
-
-Use a `chore(release)` subject rather than `feat` or `fix`: this commit is not a new product change. Wait for **all required PR checks** to pass. Do not bypass checks or merge while they are pending.
+If the PR changes during synchronization, inspect its current state before retrying. Do not force-push, bypass branch protection or manually dispatch CI as a substitute for normal PR checks. Local modifications to release PRs are exceptional recovery operations.
 
 ## 4. Merge the release PR
 
-On GitHub, use **Merge pull request** (normal merge, not squash/rebase) after checks pass. Release Please then creates the GitHub Release and tag `vX.Y.Z`.
-
-Update the local checkout and verify the tag:
+After synchronization and all required checks pass for the current head, use **Merge pull request** (normal merge, not squash or rebase). Release Please creates the GitHub Release and tag `vX.Y.Z`.
 
 ```bash
+gh run list --workflow release-please.yml --limit 5
+gh release view vX.Y.Z
 git switch main
 git pull --ff-only origin main
 git fetch origin --tags
 git status -sb
-git tag --list 'vX.Y.Z'
 git show -s --format='%h %s' vX.Y.Z
-grep -E 'versionCode =|versionName =' app/build.gradle.kts
+git rev-parse HEAD
+git rev-parse 'vX.Y.Z^{commit}'
+bash scripts/sync-version.sh --print
+bash scripts/sync-version.sh --check --expect-version X.Y.Z
 ```
 
-For v1.3.1, the tag resolved to merge commit `62e0db1`, and the Android version was `versionCode = 1003001`, `versionName = "1.3.1"`.
+Replace `X.Y.Z` with the actual version. Confirm that the checkout corresponds to the tagged release commit. If `main` has advanced, use a clean checkout of the tagged commit instead. Run `bash scripts/check-all.sh` before building production artifacts. A GitHub Release alone does not establish that signed binaries have been built or tested.
 
 ## 5. Build and verify the signed APK locally
 
@@ -147,7 +139,7 @@ Minimum smoke test:
 4. Create a Full ZIP Backup containing folder sounds.
 5. Save the ZIP outside the app before restoring it; then restore and verify playback.
 
-For changes in other areas, add targeted regression tests. In v1.3.1, ZIP-v1 backward compatibility was separately tested during development.
+Add targeted regression tests for the changes included in the release. Preserve compatibility with existing boards, audio references and supported backup formats.
 
 ## 7. Publish the tested APK to the existing GitHub Release
 
@@ -174,7 +166,7 @@ gh release view vX.Y.Z \
   --jq '.assets[] | "\(.name) (\(.size) bytes)"'
 ```
 
-Do not use `--clobber` by default; an existing asset should not be silently overwritten. The v1.3.1 APK was published as `Soundboard-NG-v1.3.1.apk` (2,358,593 bytes; SHA-256 `e20232ccd1c79be0ccbb5edd0fff89cbe0d6eb999425e093c469790e67cca640`).
+Do not use `--clobber` by default; an existing asset should not be silently overwritten. Verify the uploaded asset name and size against the locally tested APK.
 
 ## Versioning and Conventional Commits
 
@@ -183,51 +175,74 @@ Do not use `--clobber` by default; an existing asset should not be silently over
 ```text
 version.txt
   -> app/build.gradle.kts: versionName and versionCode
-  -> fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt
+  -> fastlane/metadata/android/en-US/changelogs/<versionCode>.txt
 ```
 
-`versionCode = major * 1000000 + minor * 1000 + patch`. Keep `versionName` and `versionCode` as literal values in Gradle if downstream F-Droid tooling parses them. `scripts/sync-version.sh --check` can detect drift in CI.
+`versionCode = major * 1000000 + minor * 1000 + patch`. Keep `versionName` and `versionCode` as literal values in Gradle if downstream F-Droid tooling parses them. The synchronization script validates version format, Android version code range, release metadata consistency, Gradle assignments and generated release notes. Notes are limited to 500 Unicode code points including the final newline.
+
+| Command                                                       | Purpose                          |
+|---------------------------------------------------------------|----------------------------------|
+| `bash scripts/sync-version.sh`                                | Synchronize derived files        |
+| `bash scripts/sync-version.sh --check`                        | Check without writing            |
+| `bash scripts/sync-version.sh --print`                        | Print version and version code   |
+| `bash scripts/sync-version.sh --check --expect-version X.Y.Z` | Also verify the expected version |
+
+The optional `--expect-version X.Y.Z` argument works with all three modes. `--print` is not a full consistency check. Both `scripts/test-sync-version.sh` and `scripts/test-sync-release-pr.sh` are included in the quality gate and CI.
 
 | Commit subject                                 | Release effect                          |
 |------------------------------------------------|-----------------------------------------|
 | `feat: ...`                                    | Minor version                           |
 | `fix: ...`, `perf: ...`                        | Patch version                           |
 | Breaking-change marker                         | Depends on Release Please configuration |
-| `docs:`, `chore:`, `ci:`, `refactor:`, `test:` | No release by themselves                |
+| `docs:`, `chore:`, `ci:`, `refactor:`, `test:` | Normally no release by themselves       |
 
-Consult `.release-please-config.json` for the actual versioning policy; older pre-1.0 guidance is not applicable to current 1.x releases.
+Consult `release-please-config.json` for the actual versioning policy; older pre-1.0 guidance is not applicable to current 1.x releases.
 
 ## Signing and distribution compatibility
 
-Android update compatibility depends on the installed package ID and signing certificate. APKs signed by a different key generally cannot update each other in place. Preserve the release keystore and credentials securely; never upload them to the repository.
+Android update compatibility depends on package ID and signing identity. Preserve the existing production keystore and credentials securely; never upload them to GitHub.
 
-- **GitHub Release APK:** signed locally with the project release key in the current procedure.
-- **Google Play:** if adopted, Play App Signing key management and compatibility with locally signed APKs must be established before publication.
+- **GitHub Release APK:** signed locally with the project release key.
+- **Google Play:** signed AAB uploaded manually through Play Console. Account for Play App Signing when assessing compatibility with locally signed APKs.
 - **f-droid.org:** normally builds and signs with its own key; its distribution is not automatically interchangeable with GitHub APKs. Reproducible-build workflows may offer a route to matching signatures.
 
-For local signing configuration, see `keystore.properties.example`; for CI secrets, see `docs/secrets.md` if that setup is enabled.
+See [secrets.md](secrets.md) for signing credential management and recovery.
 
-## Other distribution paths — not part of the verified v1.3.1 procedure
+## Other distribution paths
 
-Earlier versions of this document described automated GitHub Actions publication of a signed APK/AAB, Google Play internal-track delivery, and a self-hosted F-Droid repository. **Do not treat those descriptions as operational instructions without checking the current workflow files and credentials.** The v1.3.1 release used the manual local build, device test, and `gh release upload` process above.
+### Google Play
 
-### Google Play (optional)
+Soundboard NG uses Google Play Closed Alpha testing. Version v1.7.1 was submitted on 2026-12-06; approval and actual availability to testers have not yet been confirmed.
 
-If Google Play distribution is introduced, verify package identity, Play App Signing enrollment, Play Console access, service-account permissions, store metadata, internal-track upload, and manual production promotion. Do not assume an AAB upload is currently automated.
+Build the signed AAB locally from the same verified release commit:
 
-### F-Droid (optional / separate project)
+```bash
+./gradlew bundleRelease
+ls -lh app/build/outputs/bundle/release/
+jarsigner -verify -verbose -certs app/build/outputs/bundle/release/app-release.aab
+keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab
+```
 
-The repository contains F-Droid-related metadata/scripts, including `scripts/fdroid-publish.sh` and `fdroid/` files. Confirm their current paths and repository URLs before using them; historical documentation referenced `508-dev` and `dev.co508.soundboard`, which may not match Soundboard NG's current identity (`de.lattemacchiato.soundboardng`).
+Confirm the intended signing identity, package identity, versionName and versionCode. Upload manually through Play Console. Review the track, release notes, rollout settings and warnings before submission. Confirm actual review and availability separately. No GitHub workflow uploads or promotes a Play release.
 
-For an official f-droid.org submission, consult its current submission guide and validate the metadata, package ID, build environment, and signing/reproducibility requirements. Publishing a GitHub Release alone does not establish that f-droid.org has accepted or built the app.
+### F-Droid
 
-### Further automation (backlog)
+The repository contains F-Droid-related metadata and scripts, including `scripts/fdroid-publish.sh` and `fdroid/` files. Confirm current paths, configuration and URLs before using optional self-hosted publication. Historical configuration may reference `508-dev` or `dev.co508.soundboard` instead of `de.lattemacchiato.soundboardng`.
 
-Automating the Release Please PR version-sync commit and reliably triggering its CI checks is a separate improvement. The present, tested workflow intentionally retains the manual `scripts/sync-version.sh` step and subsequent push.
+Official f-droid.org submission is separate. Consult current submission requirements and validate metadata, package identity, build configuration and signing or reproducibility requirements. Publishing a GitHub Release does not establish F-Droid acceptance.
+
+## 8. Complete the release and synchronize branches
+
+Synchronize `main` and integrate released version metadata back into `develop` using the agreed PR workflow. Preserve released metadata and resolve conflicts carefully. Run the full quality gate and confirm local and remote branches are synchronized before continuing development. Review obsolete release branches and delete them only after confirming they are merged and no longer needed. Record acceptance results and actual publication status for each channel.
 
 ## Troubleshooting and safeguards
 
-- **Release PR checks stay “Expected”:** ensure the version-sync commit was pushed to the release branch; then inspect GitHub Actions and branch protection before merging.
+- **Authentication fails:** inspect the PAT and repository secret configuration in [secrets.md](secrets.md).
+- **Synchronization fails:** correct the cause and use the manual synchronization workflow if appropriate.
+- **Initial version check fails:** wait for synchronization and inspect checks for the current head.
+- **Release PR checks stay pending:** inspect PAT-triggered PR events, GitHub Actions and branch protection. Do not bypass checks.
+- **PR changes during synchronization:** inspect its current state before retrying.
+- **Google Play review pending:** distinguish submission from approval and availability.
 - **No local tag after release:** `git fetch origin --tags`.
 - **Unsigned APK:** inspect `keystore.properties` and verify with `apksigner` before installing.
 - **Signature mismatch on update:** do not uninstall until app data has been backed up and signing identities compared.

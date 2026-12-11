@@ -7,26 +7,82 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   release-please:
     runs-on: ubuntu-latest
+
+    outputs:
+      pr_number: ${{ steps.release-pr.outputs.pr_number }}
+
     steps:
+      - uses: step-security/harden-runner@ab7a9404c0f3da075243ca237b5fac12c98deaa5 # v2
+        with:
+          egress-policy: audit
+
+      - name: Verify trusted workflow context
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "Release Please must run from main." >&2
+            exit 1
+          fi
+
+      - name: Verify release token
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "RELEASE_PLEASE_TOKEN is required." >&2
+            exit 1
+          fi
+
       - name: Create or update release PR
         id: release
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
       - name: Inspect release PR
+        id: release-pr
         if: ${{ steps.release.outputs.pr != '' }}
+        shell: bash
         env:
           RELEASE_PR: ${{ steps.release.outputs.pr }}
         run: |
-          echo "$RELEASE_PR" | jq '{
+          PR_NUMBER=$(jq -er '
+            .number
+            | select(type == "number")
+            | select(. >= 0 and . == floor)
+          ' <<< "$RELEASE_PR")
+
+          if [[ "$PR_NUMBER" == "0" ]]; then
+            echo "Release Please reported no code changes. Skipping sync."
+            exit 0
+          fi
+
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Invalid release PR number." >&2
+            exit 1
+          fi
+
+          echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+
+          jq '{
             number: .number,
             headBranchName: .headBranchName,
             baseBranchName: .baseBranchName
-          }'
+          }' <<< "$RELEASE_PR"
+
+  sync-release-version:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.pr_number != '' }}
+    uses: ./.github/workflows/sync-release-version.yml
+    with:
+      pr_number: ${{ fromJSON(needs.release-please.outputs.pr_number) }}
+    secrets:
+      RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}

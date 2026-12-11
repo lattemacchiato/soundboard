@@ -9,7 +9,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Release PR commits must not cancel each other's validation runs.
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--branches--main') && format('-{0}', github.event.pull_request.head.sha) || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -43,6 +44,9 @@ jobs:
       - name: Test release version synchronization
         run: bash scripts/test-sync-version.sh --require-symlinks
 
+      - name: Test release PR validation
+        run: bash scripts/test-sync-release-pr.sh
+
       # Cheap, and the failure it prevents is expensive: a versionCode that
       # does not match version.txt either blocks the release build or, worse,
       # ships a version number Play will refuse to supersede.
@@ -62,7 +66,7 @@ jobs:
         run: ./gradlew assembleDebug
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: app-debug
           path: app/build/outputs/apk/debug/*.apk
