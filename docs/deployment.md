@@ -212,7 +212,11 @@ See [secrets.md](secrets.md) for signing credential management and recovery.
 
 ### Google Play
 
-Soundboard NG uses Google Play Closed Alpha testing. Version v1.7.1 was submitted on 2026-12-06; approval and actual availability to testers have not yet been confirmed.
+Soundboard NG is publicly available on [Google Play](https://play.google.com/store/apps/details?id=de.lattemacchiato.soundboardng).
+
+Version v1.7.1 (versionCode 1007001) was submitted to Closed Alpha testing on 2026-12-06. Public availability on the production track was confirmed on 2026-12-14.
+
+Future releases may be tested in a closed testing track before production rollout.
 
 Build the signed AAB locally from the same verified release commit:
 
@@ -225,11 +229,55 @@ keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab
 
 Confirm the intended signing identity, package identity, versionName and versionCode. Upload manually through Play Console. Review the track, release notes, rollout settings and warnings before submission. Confirm actual review and availability separately. No GitHub workflow uploads or promotes a Play release.
 
+#### Store metadata and screenshots
+
+The canonical source for store listing metadata is `fastlane/metadata/android/`. Maintain English (`en-US`) and German (`de-DE`) listings in the repository.
+
+    fastlane/metadata/android/
+      en-US/
+        title.txt
+        short_description.txt
+        full_description.txt
+        changelogs/
+          <versionCode>.txt
+        images/
+          icon.png
+          featureGraphic.png
+          phoneScreenshots/
+          tenInchScreenshots/
+      de-DE/
+        title.txt
+        short_description.txt
+        full_description.txt
+        images/
+          icon.png
+          featureGraphic.png
+          phoneScreenshots/
+          tenInchScreenshots/
+
+Maintenance rules:
+
+- Store text files use UTF-8 without BOM and LF line endings.
+- Keep the English and German descriptions consistent with the released functionality.
+- Respect Google Play limits: 30 characters for the title, 80 for the short description and 4000 for the full description.
+- Use identical app icons (512 x 512 pixels) and feature graphics (1024 x 500 pixels) in both locales.
+- Maintain eight phone screenshots and eight tablet screenshots per locale, using numbered filenames to preserve the intended display order.
+- Use authentic screenshots of the released application and preserve the original image quality.
+- Reference store screenshots directly from the README rather than maintaining duplicate image files.
+- Keep additional documentation screenshots under `docs/screenshots/`.
+- Release automation generates English release notes in `en-US/changelogs/`. German release notes are not generated automatically.
+
+Update the repository metadata first, then transfer the intended changes manually to Play Console. Verify the approved listing and its public presentation. If changes are made during the Play Console review process, synchronize the final approved metadata back into the repository.
+
+Store listing updates are independent of binary releases. No GitHub workflow uploads store metadata or screenshots to Google Play.
+
 ### F-Droid
 
 The repository contains F-Droid-related metadata and scripts, including `scripts/fdroid-publish.sh` and `fdroid/` files. Confirm current paths, configuration and URLs before using optional self-hosted publication. Historical configuration may reference `508-dev` or `dev.co508.soundboard` instead of `de.lattemacchiato.soundboardng`.
 
-Official f-droid.org submission is separate. Consult current submission requirements and validate metadata, package identity, build configuration and signing or reproducibility requirements. Publishing a GitHub Release does not establish F-Droid acceptance.
+Official f-droid.org submission is separate. As of 2026-12-14, the submission is pending review and Soundboard NG is not yet available through the official F-Droid catalog.
+
+Consult current submission requirements and validate metadata, package identity, build configuration and signing or reproducibility requirements. Publishing a GitHub Release or a Google Play release does not establish F-Droid acceptance.
 
 ## 8. Complete the release and synchronize branches
 

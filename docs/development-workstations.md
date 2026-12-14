@@ -30,7 +30,9 @@ across platforms. In particular, `gradlew` uses LF and `gradlew.bat`
 uses CRLF.
 
 Shell scripts, `version.txt`, the Release Please configuration and
-manifest, and generated English Fastlane changelogs explicitly use LF.
+manifest, and all `.txt` files under `fastlane/metadata/android/`
+explicitly use LF. This includes localized store descriptions and
+generated English release notes.
 No workstation-specific `.git/info/attributes` override is required.
 
 On Windows, the repository uses:

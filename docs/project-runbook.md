@@ -65,7 +65,7 @@ Nur beabsichtigte Dateien explizit stagen, Commit prüfen und Branch pushen. Am 
 - Deutsch und Englisch; bei Änderungen aktuelle Implementierung und Ressourcen prüfen.
 - Neue Installationen: Loop und gleichzeitige Wiedergabe standardmäßig aus; bestehende Einstellungen erhalten.
 
-Konkrete Klassen und Implementierungsdetails vor Änderungen im Repository prüfen. Funktionsumfang und Screenshots im README bzw. unter `docs/screenshots/` pflegen.
+Konkrete Klassen und Implementierungsdetails vor Änderungen im Repository prüfen. Funktionsumfang im README aktuell halten. Store-Screenshots zentral unter `fastlane/metadata/android/` in den Sprachverzeichnissen `en-US` und `de-DE` pflegen und im README direkt referenzieren. Ergänzende Dokumentationsbilder unter `docs/screenshots/` ablegen.
 
 ## 4. Versionierung und CI
 
@@ -195,6 +195,25 @@ gh release view "v$VERSION" --json tagName,isDraft,isPrerelease,assets
 ```
 
 Prüfsummen müssen übereinstimmen. Keine Binärdateien committen, kein `--clobber` ohne ausdrückliche Entscheidung. AAB manuell über Play Console in den vorgesehenen Track hochladen; Release-Notes, Rollout und Warnungen prüfen. Einreichung, Freigabe und tatsächliche Verfügbarkeit getrennt dokumentieren. F-Droid bleibt ein separater Veröffentlichungsweg.
+
+#### Veröffentlichungsstatus
+
+Stand 14.12.2026:
+
+- GitHub Releases: signierte APK verfügbar.
+- [Google Play](https://play.google.com/store/apps/details?id=de.lattemacchiato.soundboardng): v1.7.1 (versionCode 1007001) öffentlich verfügbar.
+- Offizieller F-Droid-Katalog: Einreichung erfolgt, Review ausstehend.
+
+#### Store-Metadaten
+
+- Maßgebliche Quelle: `fastlane/metadata/android/` mit `en-US` und `de-DE`.
+- Titel, Kurz- und Langbeschreibungen, App-Icon, Feature Graphic sowie Smartphone- und Tablet-Screenshots zentral pflegen.
+- Textdateien in UTF-8 ohne BOM und mit LF speichern.
+- Release Notes werden weiterhin ausschließlich für `en-US` automatisch erzeugt.
+- Änderungen manuell in die Play Console übertragen und die freigegebene Darstellung prüfen. Abweichungen zwischen Repository und freigegebenen Store-Metadaten abgleichen.
+- Store-Metadaten können unabhängig von einem App-Release aktualisiert werden.
+
+Ausführliche Verzeichnisstruktur, Pflegekonventionen und Veröffentlichungsanweisungen siehe [deployment.md](deployment.md).
 
 ## 7. Release-Abschluss und Synchronisierung
 

@@ -1,0 +1,36 @@
+Soundboard NG ist ein vielseitiges Offline-Soundboard für Theater, Live-Auftritte, Proben und Veranstaltungen. Organisiere Deine eigenen Audiodateien und steuere deren Wiedergabe präzise.
+
+Soundboard NG wurde für den zuverlässigen Einsatz bei Live-Veranstaltungen entwickelt, funktioniert vollständig offline und benötigt weder ein Benutzerkonto noch eine Internetverbindung.
+
+WIEDERGABE UND AUDIOSTEUERUNG
+
+• Sounds abspielen, pausieren, fortsetzen, neu starten und wiederholen.
+• Individuelle Lautstärke, Antippverhalten sowie Ein- und Ausblendzeiten einstellen.
+• Start- und Endpositionen festlegen, um gezielt Ausschnitte aus Audiodateien abzuspielen.
+• Dieselbe Audiodatei auf mehreren Sound-Kacheln mit unabhängigen Wiedergabeeinstellungen verwenden.
+• Ganze Ordner in alphabetischer oder zufälliger Reihenfolge abspielen.
+• Gleichzeitige Wiedergabe mehrerer Sounds ermöglichen.
+• Visuelle Anzeige laufender Sounds sowie laufender Ein- und Ausblendvorgänge.
+
+ORGANISATION UND LIVE-BETRIEB
+
+• Sounds auf mehreren Soundboards organisieren.
+• Sperrmodus zum Schutz vor versehentlichen Änderungen während einer Aufführung.
+• Schnell zwischen Soundboards wechseln.
+• Helles und dunkles Design sowie Übernahme der Systemeinstellung.
+• Deutsche und englische Benutzeroberfläche.
+
+DATENSICHERUNG UND ÜBERTRAGUNG
+
+• Portable ZIP-Sicherungen einschließlich Audiodateien exportieren und wiederherstellen.
+• Einzelne oder mehrere ausgewählte Boards exportieren und importieren.
+• Speicherort für Audiodateien beim Import von Sicherungen auswählen.
+
+DATENSCHUTZ UND LIZENZ
+
+Kostenlos und quelloffen unter der Lizenz GPL-3.0. Keine Werbung, kein Tracking, keine Abonnements und kein Benutzerkonto erforderlich. Deine Audiodateien und Einstellungen bleiben unter Deiner Kontrolle.
+
+Soundboard NG ist eine modifizierte Weiterentwicklung (Fork) von Soundboard by 508.dev.
+
+Quellcode und Dokumentation:
+https://github.com/lattemacchiato/soundboard
