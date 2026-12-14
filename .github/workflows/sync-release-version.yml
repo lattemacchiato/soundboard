@@ -1,103 +1,164 @@
-
 name: Sync release version
 
 on:
   workflow_dispatch:
     inputs:
-      release_branch:
-        description: "Release Please branch (e.g. release-please--branches--main)"
+      pr_number:
+        description: "Release Please pull request number"
         required: true
-        type: string
+        type: number
+
+  workflow_call:
+    inputs:
+      pr_number:
+        description: "Release Please pull request number"
+        required: true
+        type: number
+    secrets:
+      RELEASE_PLEASE_TOKEN:
+        required: true
 
 permissions:
-  contents: write
-  pull-requests: read
-  actions: write
+  contents: read
 
 jobs:
   sync:
     runs-on: ubuntu-latest
-    steps:
 
-      - name: Validate release PR
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ inputs.release_branch }}
-          REPO: ${{ github.repository }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: step-security/harden-runner@ab7a9404c0f3da075243ca237b5fac12c98deaa5 # v2
+        with:
+          egress-policy: audit
+
+      - name: Verify trusted workflow context
         run: |
-          if [[ ! "$BRANCH" =~ ^release-please--branches--main(--.*)?$ ]]; then
-            echo "Invalid release branch: $BRANCH" >&2
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "Release synchronization must run from main." >&2
             exit 1
           fi
 
-          PR_DATA=$(gh api \
-          "repos/$REPO/pulls?state=open&base=main&head=${REPO%%/*}:$BRANCH")
-
-          PR_COUNT=$(jq 'length' <<< "$PR_DATA")
-
-          if [[ "$PR_COUNT" != "1" ]]; then
-          echo "Expected exactly one open release PR, found $PR_COUNT" >&2
-          exit 1
-          fi
-
-          PR_AUTHOR=$(jq -r '.[0].user.login' <<< "$PR_DATA")
-
-          if [[ "$PR_AUTHOR" != "github-actions[bot]" ]]; then
-          echo "Unexpected PR author: $PR_AUTHOR" >&2
-          exit 1
-          fi
-
-          echo "Validated release PR branch: $BRANCH"
-
-      - name: Checkout trusted synchronization script
-        uses: actions/checkout@v4
+      - name: Checkout trusted synchronization scripts
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
-          ref: main
+          ref: ${{ github.sha }}
           path: trusted
           persist-credentials: false
           sparse-checkout: |
+            scripts/sync-release-pr.sh
             scripts/sync-version.sh
           sparse-checkout-cone-mode: false
 
-      - name: Checkout release branch
-        uses: actions/checkout@v4
+      - name: Validate release PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          PR_DATA=$(bash trusted/scripts/sync-release-pr.sh \
+            --pr-number "$PR_NUMBER")
+
+          echo "head_branch=$(jq -er '.head_branch' <<< "$PR_DATA")" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$(jq -er '.head_sha' <<< "$PR_DATA")" >> "$GITHUB_OUTPUT"
+          echo "expected_version=$(jq -er '.expected_version' <<< "$PR_DATA")" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout validated release commit
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
-          ref: ${{ inputs.release_branch }}
+          ref: ${{ steps.pr.outputs.head_sha }}
           path: release
           persist-credentials: false
 
       - name: Synchronize version files
         env:
           RELEASE_WORKTREE: ${{ github.workspace }}/release
-        run: bash "$GITHUB_WORKSPACE/trusted/scripts/sync-version.sh"
+          EXPECTED_VERSION: ${{ steps.pr.outputs.expected_version }}
+        run: |
+          bash trusted/scripts/sync-version.sh \
+            --expect-version "$EXPECTED_VERSION"
+
+          bash trusted/scripts/sync-version.sh \
+            --check --expect-version "$EXPECTED_VERSION"
 
       - name: Commit and push changes
         working-directory: release
         env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ inputs.release_branch }}
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          BRANCH: ${{ steps.pr.outputs.head_branch }}
+          EXPECTED_SHA: ${{ steps.pr.outputs.head_sha }}
+          EXPECTED_VERSION: ${{ steps.pr.outputs.expected_version }}
+          RELEASE_WORKTREE: ${{ github.workspace }}/release
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [[ $(git rev-parse HEAD) != "$EXPECTED_SHA" ]]; then
+            echo "Unexpected checked-out commit." >&2
+            exit 1
+          fi
 
-          git add app/build.gradle.kts fastlane/metadata/android/en-US/changelogs/
+          VERSION_DATA=$(bash "$GITHUB_WORKSPACE/trusted/scripts/sync-version.sh" \
+            --print --expect-version "$EXPECTED_VERSION")
+
+          VERSION_CODE=$(sed -n 's/^version_code=//p' <<< "$VERSION_DATA")
+
+          if [[ ! "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Invalid derived version code." >&2
+            exit 1
+          fi
+          CHANGELOG_FILE="fastlane/metadata/android/en-US/changelogs/$VERSION_CODE.txt"
+
+          git add -- app/build.gradle.kts "$CHANGELOG_FILE"
+
+          if ! git diff --quiet; then
+            echo "Unexpected unstaged changes." >&2
+            exit 1
+          fi
+
+          if [[ -n $(git ls-files --others --exclude-standard) ]]; then
+            echo "Unexpected untracked files." >&2
+            exit 1
+          fi
+
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              app/build.gradle.kts|"$CHANGELOG_FILE")
+                ;;
+              *)
+                echo "Unexpected staged file: $file" >&2
+                exit 1
+                ;;
+            esac
+          done < <(git diff --cached --name-only -z)
+
+          git diff --cached --check
 
           if git diff --cached --quiet; then
             echo "Version files already synchronized."
             exit 0
           fi
 
-          git commit -m "chore: sync derived release version files"
-          gh auth setup-git
-          EXPECTED_SHA=$(git rev-parse HEAD^)
-          git push --force-with-lease="refs/heads/$BRANCH:$EXPECTED_SHA" \
-          origin "HEAD:refs/heads/$BRANCH"
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Trigger CI for release branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ inputs.release_branch }}
-        run: |
-          gh workflow run ci.yml \
-            --repo "$GITHUB_REPOSITORY" \
-            --ref "$BRANCH"
+          git commit -m "chore: sync derived release version files"
+
+          PR_DATA=$(bash "$GITHUB_WORKSPACE/trusted/scripts/sync-release-pr.sh" \
+            --pr-number "$PR_NUMBER")
+
+          if ! jq -e \
+            --arg branch "$BRANCH" \
+            --arg sha "$EXPECTED_SHA" \
+            --arg version "$EXPECTED_VERSION" \
+            '.head_branch == $branch and
+             .head_sha == $sha and
+             .expected_version == $version' \
+            <<< "$PR_DATA" >/dev/null; then
+            echo "Release PR changed during synchronization." >&2
+            exit 1
+          fi
+
+          git -c credential.helper= \
+            -c 'credential.https://github.com.helper=!gh auth git-credential' \
+            push origin "HEAD:refs/heads/$BRANCH"

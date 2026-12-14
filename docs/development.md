@@ -16,8 +16,11 @@ Gradle/Android Studio.
    `ANDROID_HOME`, then `./gradlew` works standalone. This is the harder
    path for a first Android project; Android Studio is recommended instead.
 4. To sign local release builds, copy `keystore.properties.example` to
-   `keystore.properties` and generate a keystore — see that file's comments.
-   Debug builds don't need this.
+   `keystore.properties` and configure the existing release keystore.
+   Generate a new key only for a first publication, never for an update.
+   Debug builds do not need release signing credentials. See
+   [development-workstations.md](development-workstations.md) and
+   [secrets.md](secrets.md).
 
 The Gradle daemon runs on Java 25 (`gradle/gradle-daemon-jvm.properties`).
 If your system JDK is a different major version, point `JAVA_HOME` at
@@ -37,11 +40,53 @@ export JAVA_HOME=/opt/android-studio/jbr   # path varies by install
 ./gradlew lintDebug             # Android lint
 ./gradlew assembleDebug         # build the debug APK
 ./gradlew installDebug          # build + install to a connected device/emulator
-./gradlew check assembleDebug   # everything CI runs
+./gradlew check assembleDebug   # Gradle portion of the quality gate
 ```
 
-`scripts/lint.sh`, `scripts/test.sh`, and `scripts/check-all.sh` wrap the
-same tasks for CI/local consistency.
+`scripts/lint.sh` and `scripts/test.sh` provide focused checks.
+Run the full quality gate before each commit, merge or release:
+
+```bash
+bash scripts/check-all.sh
+```
+
+On Windows, from PowerShell:
+
+```powershell
+$gitBash = 'C:\Program Files\Git\bin\bash.exe'
+& $gitBash scripts/check-all.sh
+if ($LASTEXITCODE -ne 0) { throw 'Quality gate failed.' }
+```
+
+The gate runs both release script regression suites, verifies derived
+version files, runs Gradle `check`, and builds the debug APK.
+Validate changed workflows separately with `actionlint`.
+See [development-workstations.md](development-workstations.md) for tool
+installation, Git synchronization and platform-specific test requirements.
+
+### Release scripts
+
+Run the following commands in Bash (Git Bash on Windows):
+
+```bash
+bash scripts/test-sync-version.sh
+bash scripts/test-sync-release-pr.sh
+bash scripts/sync-version.sh --check
+bash scripts/sync-version.sh --print
+```
+
+The regression tests use temporary fixtures. On Ubuntu and in CI, run
+`bash scripts/test-sync-version.sh --require-symlinks` to require all
+symbolic-link tests. Windows may explicitly skip those tests if symbolic
+links cannot be created.
+
+`sync-version.sh` without arguments writes derived release files;
+`--check` verifies them without writing. Use `--expect-version VERSION`
+when an independently known release version must be checked.
+`sync-release-pr.sh` validates release PR metadata for the automation;
+it is not a routine local development command.
+See [github-workflows.md](github-workflows.md) for the automated release
+workflow and [deployment.md](deployment.md) for release operations.
 
 ## Running The App
 
@@ -110,6 +155,8 @@ agents. Durable knowledge belongs in `docs/`, `README.md`, or `DECISIONS.md`.
 
 ## Agent Notes
 
+- Run the full quality gate before committing and validate changed workflows
+  with `actionlint`. Report failures and skips explicitly.
 - Prefer `./gradlew <task>` over calling `kotlinc`/`aapt`/etc. directly.
 - `testDebugUnitTest` and `ktlintCheck` don't need an emulator;
   `installDebug` and instrumented tests (`connectedDebugAndroidTest`, once

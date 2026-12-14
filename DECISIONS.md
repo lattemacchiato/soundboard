@@ -390,16 +390,41 @@ display name auto-derived from the built manifest by fdroiddata's
 Leaving the field out doesn't skip the check — it guarantees the first run
 adds it and fails.
 
-## Store Copy Lives In `fastlane/`, Not In Each Store's Own Format
+## Store Metadata Lives In `fastlane/`, Not In Each Store's Own Format
 
-Play, the self-hosted F-Droid repo, and f-droid.org all need the same listing
-text and per-release notes in three different layouts. All three can read (or be
-fed from) the `fastlane/metadata/android/<locale>/` convention, so that is the
-one place the copy is written. `scripts/fdroid-publish.sh` copies it into the
-layout fdroidserver wants; the release workflow renames the changelog into the
-`whatsnew-<locale>` layout Play wants; f-droid.org reads it from the repo
-directly. Keeping per-store copies in the F-Droid metadata YAML would have been
-less machinery and three things to keep in step.
+Google Play, the optional self-hosted F-Droid repository and f-droid.org
+require overlapping store listing metadata and release notes. The
+`fastlane/metadata/android/<locale>/` convention is the canonical source
+for this content. Maintaining separate store-specific copies would create
+unnecessary duplication and increase the risk of inconsistent listings.
+
+The repository maintains English (`en-US`) and German (`de-DE`) store
+listings, including titles, short and full descriptions, app icons,
+feature graphics and device-specific screenshots. Text files use UTF-8
+without BOM and LF line endings.
+
+Store screenshots are also referenced directly from the README. Additional
+documentation images live under `docs/screenshots/`. This avoids duplicate
+image files while allowing documentation-specific illustrations.
+
+Release automation generates English release notes under
+`en-US/changelogs/`. German release notes are not generated automatically.
+
+Google Play listing updates and binary publication remain controlled manual
+operations. Final approved store metadata is synchronized back into the
+repository if changes were required during review. Store listing updates
+do not require a new binary release.
+
+F-Droid distribution uses the same canonical metadata where supported.
+Store-specific requirements and optional self-hosted publication tooling
+must be validated before use.
+
+This approach keeps release automation independent of store-specific
+credentials and publication mechanisms while maintaining consistent,
+version-controlled listing metadata.
+
+See `docs/deployment.md` for the directory structure, maintenance rules
+and publication procedures.
 
 ## Deferred: Instrumented (`androidTest`) Coverage
 

@@ -6,26 +6,32 @@ DataStore over Room, no DI framework).
 
 ## Pinned Versions
 
-Tracked in `gradle/libs.versions.toml`. Set 2026-08-26 against then-current
-stable releases, matching the sibling app `emotion-tracker` wherever the two
-overlap:
+Verified 2026-12-11 against `gradle/libs.versions.toml`,
+`gradle/wrapper/gradle-wrapper.properties`,
+`gradle/gradle-daemon-jvm.properties`, and `app/build.gradle.kts`.
+The verification date is not a dependency upgrade date.
 
-| Component             | Version    | Notes                                                                   |
-|-----------------------|------------|-------------------------------------------------------------------------|
-| Android Gradle Plugin | 9.2.0      | Requires Gradle 9.4.1+, JDK 17.                                         |
-| Gradle (wrapper)      | 9.4.1      | `gradle/wrapper/gradle-wrapper.properties`, sha256-verified.            |
-| Kotlin                | 2.3.20     |                                                                         |
-| Compose BOM           | 2026.08.00 | Pins all `androidx.compose.*` artifact versions together.               |
-| Navigation Compose    | 2.9.8      | Classic (not Nav3) — three flat drawer destinations.                    |
-| Media3 (ExoPlayer)    | 1.11.0     | One player per sound; see `DECISIONS.md`.                               |
-| DataStore             | 1.2.1      | Stores the board as a single JSON document.                             |
-| Lifecycle             | 2.11.0     | Includes `lifecycle-runtime-compose` for `collectAsStateWithLifecycle`. |
-| kotlinx.serialization | 1.11.0     | Codec for the persisted `SoundLibrary`.                                 |
-| kotlinx.coroutines    | 1.11.0     |                                                                         |
-| ktlint Gradle plugin  | 14.2.0     | `org.jlleitschuh.gradle.ktlint`.                                        |
-| compileSdk            | 37         | Android 17. Required by the Compose BOM above.                          |
-| targetSdk             | 36         | One below compileSdk; bump once API 37's behavior changes are reviewed. |
-| minSdk                | 26         | Android 8.0 — notification channels and `AudioFocusRequest` natively.   |
+| Component             | Version    | Notes                                                         |
+|-----------------------|------------|---------------------------------------------------------------|
+| Android Gradle Plugin | 9.4.1      | Built-in Kotlin support; see below.                           |
+| Gradle (wrapper)      | 9.6.0      | `gradle/wrapper/gradle-wrapper.properties`, SHA-256 verified. |
+| Kotlin                | 2.3.20     | Version catalog pin for Compose and serialization plugins.    |
+| Compose BOM           | 2026.08.00 | Aligns Compose artifact versions covered by the BOM.          |
+| AndroidX Core KTX     | 1.19.0     |                                                               |
+| AndroidX DocumentFile | 1.1.0      |                                                               |
+| Activity Compose      | 1.13.0     |                                                               |
+| Navigation Compose    | 2.9.8      | Classic (not Nav3).                                           |
+| Media3 (ExoPlayer)    | 1.11.0     | One player per sound; see `DECISIONS.md`.                     |
+| DataStore             | 1.2.1      | Stores the sound library as a single JSON document.           |
+| Lifecycle             | 2.11.0     | Includes `lifecycle-runtime-compose`.                         |
+| kotlinx.serialization | 1.11.0     | Codec for the persisted `SoundLibrary`.                       |
+| kotlinx.coroutines    | 1.11.0     |                                                               |
+| ktlint Gradle plugin  | 14.2.0     | `org.jlleitschuh.gradle.ktlint`.                              |
+| JUnit                 | 4.13.2     | JVM unit tests.                                               |
+| Gradle daemon JVM     | 25         | `gradle/gradle-daemon-jvm.properties`.                        |
+| compileSdk            | 37         | Android 17.                                                   |
+| targetSdk             | 36         | Review API 37 behavior changes before bumping.                |
+| minSdk                | 26         | Android 8.0; notification channels and `AudioFocusRequest`.   |
 
 No KSP and no Room here, unlike the sibling app — see `DECISIONS.md` →
 "DataStore Over Room".
@@ -57,8 +63,29 @@ block to set. See <https://developer.android.com/build/migrate-to-built-in-kotli
 ./gradlew assembleDebug
 ```
 
-Or all at once: `./gradlew check assembleDebug` (what CI runs; see
-`scripts/check-all.sh`).
+These are the Gradle checks. The complete local quality gate also runs
+both release script regression suites and verifies derived version files:
+
+```bash
+bash scripts/check-all.sh
+```
+
+CI runs the corresponding checks and requires symbolic-link coverage.
+Validate changed GitHub Actions workflows locally with `actionlint`.
+For Windows commands and strict Linux tests, see
+[development-workstations.md](development-workstations.md).
+
+## Release Automation Tools
+
+Release automation uses Bash, Git, GitHub CLI (`gh`), `jq`, and standard
+Unix utilities including `iconv` and `dd`. On Windows use Git Bash.
+`actionlint` is a local workflow validation tool, not a CI dependency.
+Installation and verification instructions are maintained in
+[development-workstations.md](development-workstations.md).
+
+External GitHub Actions are pinned to full commit SHAs in the workflow
+files. See [github-workflows.md](github-workflows.md) and
+[supply-chain.md](supply-chain.md) for the workflow and security policies.
 
 ## IDE
 
