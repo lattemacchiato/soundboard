@@ -23,7 +23,7 @@ build/
 *.ap_
 *.dex
 
-# Release artifacts staged by .github/workflows/release.yml
+# Local release artifacts
 /dist/
 
 # Release signing (see keystore.properties.example)

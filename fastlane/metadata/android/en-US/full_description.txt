@@ -1,26 +1,36 @@
-Soundboard NG is an offline soundboard for theatre, live performances and events.
+Soundboard NG is a flexible offline soundboard for theatre, live performances, rehearsals and events. Organize and play your own audio files with precise control over playback.
 
-Features:
-* Organize audio cues on multiple soundboards.
-* Configure one-shot or looping playback for each sound.
-* Play, pause, resume and restart sounds.
-* Configure individual volume, tap behaviour and fade-in/fade-out.
-* Play selected audio segments with precise start and end positions.
-* Preview audio segments before saving.
-* Play entire audio folders in alphabetical or shuffled order.
-* Shuffle folder contents without repetition within each playback cycle.
-* Choose whether multiple sounds may play simultaneously.
-* Use performance lock mode for immediate playback and protection against accidental editing.
-* Export and import one, several or all soundboards.
-* Create portable ZIP backups including audio files and folders.
-* Restore audio to internal app storage or a selected local storage folder.
-* Export and import JSON configuration without copying audio files.
-* Light, dark and system themes.
-* English and German interface.
+Designed for reliable operation during live performances, Soundboard NG works entirely offline and requires no account or internet connection.
 
-New installations default to one-shot playback with simultaneous playback disabled. Both behaviours are configurable.
+PLAYBACK AND AUDIO CONTROL
 
-Free and open source under GPL-3.0. No ads, no tracking, no account and no network connection required.
+• Play, pause, resume, restart and loop sounds.
+• Configure individual volume, tap behaviour and fade-in/fade-out.
+• Set individual start and end points to play specific sections of audio files.
+• Use the same audio file on multiple sound tiles with independent playback settings.
+• Play entire folders in sequential or random order.
+• Choose whether multiple sounds may play simultaneously.
+• Visual indication of active playback and fading.
+
+ORGANIZATION AND LIVE OPERATION
+
+• Organize audio cues on multiple soundboards.
+• Lock editing to prevent accidental changes during performances.
+• Quickly switch between soundboards.
+• Light, dark and system themes.
+• English and German user interface.
+
+BACKUP AND TRANSFER
+
+• Export and restore portable ZIP backups, including audio files.
+• Export and import individual boards or multiple selected boards.
+• Choose where audio files are stored when importing backups.
+
+PRIVACY AND LICENSING
+
+Free and open source under GPL-3.0. No ads, no tracking, no subscriptions and no account required. Your audio files and settings remain under your control.
 
 Soundboard NG is a modified fork of Soundboard by 508.dev.
-Source code: https://github.com/lattemacchiato/soundboard
+
+Source code and documentation:
+https://github.com/lattemacchiato/soundboard

@@ -21,8 +21,9 @@ the enforcement point for this project, not a per-tool setting.
 - `gradle/libs.versions.toml` pins every dependency to an exact version
   (Gradle version catalogs don't support ranges the way some ecosystems do
   by convention, and this repo doesn't opt into ranges).
-- CI builds from the committed wrapper and version catalog only — no
-  network-resolved "whatever's current" dependency graph.
+- CI uses the committed wrapper and version catalog. Explicit dependency
+  versions are pinned; this alone does not guarantee a fully locked or
+  independently verified transitive dependency graph.
 
 ## Bumping A Pinned Version
 
@@ -31,9 +32,103 @@ automatically). If bumping by hand — e.g. an urgent fix — is unavoidable:
 
 1. Check the new version's release notes for breaking changes.
 2. Update the version in `gradle/libs.versions.toml`.
-3. Run `./gradlew check assembleDebug`.
+3. Run the full quality gate (`bash scripts/check-all.sh`).
 4. Update `docs/tooling.md`'s pinned-version table and its "set" date.
 5. Note the exception (why it skipped the cooldown) in the PR.
+
+## GitHub Actions Supply-Chain Security
+
+### Action Pinning
+
+- Pin every external GitHub Action to its full commit SHA.
+- Include the corresponding release or major version in a comment
+  for maintainability.
+- Review action updates and their release notes before changing pins.
+- Prefer supported action runtimes and avoid unrelated major-version
+  upgrades during maintenance.
+- Local reusable workflows are referenced by their repository paths
+  and do not require external SHA pins.
+
+SHA pinning prevents silent changes through mutable tags. It does
+not establish that the pinned action is free of vulnerabilities.
+
+### Runner Hardening
+
+The CI, Release Please and release synchronization jobs use
+`step-security/harden-runner`, pinned to a full commit SHA,
+with `egress-policy: audit`.
+
+Audit mode provides visibility into network activity. It does not
+block unexpected outbound connections.
+
+The lightweight PR-title workflow deliberately avoids third-party
+actions and does not introduce an additional runner-hardening action.
+
+### Workflow Permissions
+
+- Declare minimal `GITHUB_TOKEN` permissions explicitly.
+- Current workflows use `contents: read`.
+- Disable persistent checkout credentials with
+  `persist-credentials: false`.
+- Do not grant write permissions to ordinary PR validation jobs.
+- Keep production signing credentials outside GitHub Actions.
+
+### Release Automation Credentials
+
+Release Please and release synchronization use a repository-scoped
+fine-grained PAT supplied through `RELEASE_PLEASE_TOKEN`.
+
+Grant only the permissions required for release management.
+Token configuration, rotation and recovery are documented in
+[secrets.md](secrets.md).
+
+The current workflow definitions pass the PAT only to release
+automation. Ordinary PR validation does not require the PAT.
+
+The PAT acts with the identity and applicable repository privileges
+of its owner. Minimal `GITHUB_TOKEN` permissions do not restrict
+the separate PAT.
+
+Repository writers who can modify executable workflows must be
+trusted. A workflow-level branch check is a safeguard against
+accidental execution, not an independent authorization boundary.
+
+### Trusted Release Synchronization
+
+The synchronization workflow:
+
+- Requires execution from `main`.
+- Loads trusted validation and synchronization scripts from the
+  workflow's triggering `main` commit.
+- Validates release PR identity, repository, branch, author,
+  pending label, head SHA and expected version.
+- Checks out the validated release commit in a separate worktree.
+- Executes trusted scripts rather than scripts from the release PR.
+- Restricts committed changes to the intended derived version files.
+- Revalidates the PR before pushing a normal fast-forward update.
+
+No force-push, automatic PR approval or automatic PR merge is used.
+
+Required checks and maintainer review remain part of the release
+procedure. See [github-workflows.md](github-workflows.md).
+
+### Repository-Wide Actions Settings
+
+The following settings are planned for activation after the updated
+workflows have been integrated into `main`:
+
+- Require full commit SHA pinning for external actions.
+- Set default `GITHUB_TOKEN` permissions to read-only.
+- Disable PR creation and approval by `GITHUB_TOKEN`.
+
+The existing allowed-actions policy, fork approval policy and
+branch protection remain unchanged.
+
+These settings must not be activated prematurely while the previous
+release workflow still depends on `GITHUB_TOKEN` write access.
+
+The release automation requires successful production validation
+during the next legitimate release.
 
 ## Security Workflows
 

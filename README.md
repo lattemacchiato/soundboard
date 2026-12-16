@@ -1,53 +1,89 @@
 # Soundboard NG
 
-An offline Android soundboard for theatre, live performances and events.
+A flexible offline Android soundboard for theatre, live performances, rehearsals and events.
 
-Designed for reliable audio cue playback, with flexible sound configuration and a simplified interface for use during live performances.
+Designed for reliable audio cue playback, with precise playback control and a simplified interface for use during live performances. Soundboard NG works entirely offline and requires no account or internet connection.
+
+## Install
+
+[![Get it on Google Play](https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png)](https://play.google.com/store/apps/details?id=de.lattemacchiato.soundboardng)
+
+- **Google Play:** [Install Soundboard NG](https://play.google.com/store/apps/details?id=de.lattemacchiato.soundboardng).
+- **GitHub:** Download the signed APK from [GitHub Releases](https://github.com/lattemacchiato/soundboard/releases).
+- **F-Droid:** Submission to the official F-Droid catalog is pending review. Soundboard NG is not yet available through F-Droid.
 
 ## Features
 
-- Multiple soundboards with configurable sound button sizes
-- Play, pause, restart and per-sound configurable tap behaviour (Pause/Resume or Stop/Restart), with status indicators
+### Playback and audio control
+
+- Play, pause, resume, restart and per-sound configurable tap behaviour (Pause/Resume or Stop/Restart), with status indicators
 - Independent sound volume and per-sound fade-in/fade-out
 - Per-sound playback segments with precise start/end timestamps, preview and looping
 - Configurable one-shot or looping playback and optional simultaneous playback (both looping and simultaneous playback are disabled by default on new installations)
+- Use the same audio file on multiple sound tiles with independent playback settings
 - Play individual audio files or entire folders
 - Folder playback in alphabetical or shuffled order
 - Shuffle without repetition until every file has played once
+- Visual indication of active playback and fading
+
+### Organization and live operation
+
+- Multiple soundboards with configurable sound button sizes and quick board switching
 - Performance lock mode with immediate touch response
-- Selective export and import of one, several or all soundboards
-- Portable ZIP backups containing soundboard configuration and associated audio files
-- JSON configuration export and import without copying audio files
-- Add imported boards to the existing configuration or replace the configuration
 - Light, dark and system appearance
 - English and German interface, following the Android system language
 - Notification permission status and shortcut to Android settings (Android 13+)
 
+### Backup and transfer
+
+- Selective export and import of one, several or all soundboards
+- Portable ZIP backups containing soundboard configuration and associated audio files
+- Choose the storage destination for audio files when importing ZIP backups
+- JSON configuration export and import without copying audio files
+- Add imported boards to the existing configuration or replace the configuration
+
 ## Screenshots
 
-### Soundboard
+### Tablet
 
-|                                                                 Edit mode                                                                  |                                                                   Performance lock mode                                                                    |
-|:------------------------------------------------------------------------------------------------------------------------------------------:|:----------------------------------------------------------------------------------------------------------------------------------------------------------:|
-| <a href="docs/screenshots/soundboard-edit.jpg"><img src="docs/screenshots/soundboard-edit.jpg" width="320" alt="Soundboard edit mode"></a> | <a href="docs/screenshots/soundboard-locked.jpg"><img src="docs/screenshots/soundboard-locked.jpg" width="320" alt="Soundboard performance lock mode"></a> |
+The tablet interface is particularly well suited to live performances, with more screen space for audio cues and playback controls.
 
-### Playback segment configuration
+|                                                                                                       Theatre soundboard                                                                                                       |                                                                                                  Performance lock mode                                                                                                  |
+|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
+| <a href="fastlane/metadata/android/en-US/images/tenInchScreenshots/01-theatre-sounds.jpg"><img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/01-theatre-sounds.jpg" width="320" alt="Theatre soundboard"></a> | <a href="fastlane/metadata/android/en-US/images/tenInchScreenshots/02-lock-mode.jpg"><img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/02-lock-mode.jpg" width="320" alt="Performance lock mode"></a> |
 
-|                                                                         Sound options (long press)                                                                          |                                                                                  Playback segment                                                                                   |
-|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
-| <a href="docs/screenshots/sound-longpress-menu.jpg"><img src="docs/screenshots/sound-longpress-menu.jpg" width="280" alt="Sound options with playback segment setting"></a> | <a href="docs/screenshots/playback-segment.jpg"><img src="docs/screenshots/playback-segment.jpg" width="280" alt="Playback segment configuration with start and end positions"></a> |
+|                                                                                                       Sound settings                                                                                                       |                                                                                                         Playback segment                                                                                                         |
+|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
+| <a href="fastlane/metadata/android/en-US/images/tenInchScreenshots/03-sound-settings.jpg"><img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/03-sound-settings.jpg" width="320" alt="Sound settings"></a> | <a href="fastlane/metadata/android/en-US/images/tenInchScreenshots/04-playback-segment.jpg"><img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/04-playback-segment.jpg" width="320" alt="Playback segment"></a> |
 
-### Configuration and management
+|                                                                                                        Folder settings                                                                                                        |                                                                                                     Board selection                                                                                                     |
+|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
+| <a href="fastlane/metadata/android/en-US/images/tenInchScreenshots/05-folder-settings.jpg"><img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/05-folder-settings.jpg" width="320" alt="Folder settings"></a> | <a href="fastlane/metadata/android/en-US/images/tenInchScreenshots/06-choose-board.jpg"><img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/06-choose-board.jpg" width="320" alt="Board selection"></a> |
 
-|                                                           Board selection                                                           |                                                             Board management                                                             |
-|:-----------------------------------------------------------------------------------------------------------------------------------:|:----------------------------------------------------------------------------------------------------------------------------------------:|
-| <a href="docs/screenshots/board-selector.jpg"><img src="docs/screenshots/board-selector.jpg" width="280" alt="Board selection"></a> | <a href="docs/screenshots/board-management.jpg"><img src="docs/screenshots/board-management.jpg" width="280" alt="Board management"></a> |
+|                                                                                                        Global settings                                                                                                        |                                                                                                       Backup and restore                                                                                                       |
+|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
+| <a href="fastlane/metadata/android/en-US/images/tenInchScreenshots/08-global-settings.jpg"><img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/08-global-settings.jpg" width="320" alt="Global settings"></a> | <a href="fastlane/metadata/android/en-US/images/tenInchScreenshots/07-backup-restore.jpg"><img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/07-backup-restore.jpg" width="320" alt="Backup and restore"></a> |
 
-|                                                           Settings                                                           |                                                           Backup and restore                                                           |
-|:----------------------------------------------------------------------------------------------------------------------------:|:--------------------------------------------------------------------------------------------------------------------------------------:|
-| <a href="docs/screenshots/settings.jpg"><img src="docs/screenshots/settings.jpg" width="280" alt="Application settings"></a> | <a href="docs/screenshots/backup-restore.jpg"><img src="docs/screenshots/backup-restore.jpg" width="280" alt="Backup and restore with ZIP and JSON options"></a> |
+### Smartphone
+
+The same playback and configuration features are available on smaller screens.
+
+|                                                                Demo soundboard                                                                |                                                                                                Performance lock mode                                                                                                |
+|:---------------------------------------------------------------------------------------------------------------------------------------------:|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
+| <a href="docs/screenshots/demo-board-phone-en.jpg"><img src="docs/screenshots/demo-board-phone-en.jpg" width="240" alt="Demo soundboard"></a> | <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/02-lock-mode.jpg"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02-lock-mode.jpg" width="240" alt="Performance lock mode"></a> |
+
+|                                                                                                     Sound settings                                                                                                     |                                                                                                       Playback segment                                                                                                       |
+|:----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|:----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
+| <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/03-sound-settings.jpg"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03-sound-settings.jpg" width="240" alt="Sound settings"></a> | <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/04-playback-segment.jpg"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04-playback-segment.jpg" width="240" alt="Playback segment"></a> |
 
 Click any screenshot to view it at full resolution.
+
+### Complete screenshot collections
+
+| Device     | English                                                                     | Deutsch                                                                     |
+|------------|-----------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| Tablet     | [8 screenshots](fastlane/metadata/android/en-US/images/tenInchScreenshots/) | [8 Screenshots](fastlane/metadata/android/de-DE/images/tenInchScreenshots/) |
+| Smartphone | [8 screenshots](fastlane/metadata/android/en-US/images/phoneScreenshots/)   | [8 Screenshots](fastlane/metadata/android/de-DE/images/phoneScreenshots/)   |
 
 ## Performance lock mode
 
@@ -168,19 +204,13 @@ The recovery file is replaced by a subsequent import, so it should not be consid
 
 ## Privacy and cost
 
-**Free of charge. No advertising. No tracking. No account.**
+**Free and open source. No advertising. No tracking. No subscriptions. No account.**
 
-Soundboard NG works offline and does not require network access.
+Soundboard NG works entirely offline and does not require network access. Your audio files and settings remain under your control. The app is licensed under GNU GPL-3.0.
 
 ## Requirements
 
 Android 8.0 (API 26) or later.
-
-## Install
-
-Releases are available at [GitHub Releases](https://github.com/lattemacchiato/soundboard/releases).
-
-Submission to the official F-Droid catalog is planned.
 
 ## Development
 
@@ -189,6 +219,17 @@ git clone https://github.com/lattemacchiato/soundboard.git
 cd soundboard
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
+
+For further development and maintenance information, see:
+
+| Document                                                        | Content                        |
+|-----------------------------------------------------------------|--------------------------------|
+| [development.md](docs/development.md)                           | Development and quality checks |
+| [development-workstations.md](docs/development-workstations.md) | Workstation setup              |
+| [tooling.md](docs/tooling.md)                                   | Toolchain and dependencies     |
+| [github-workflows.md](docs/github-workflows.md)                 | CI and release automation      |
+| [deployment.md](docs/deployment.md)                             | Release and deployment         |
+| [supply-chain.md](docs/supply-chain.md)                         | Software supply-chain security |
 
 ## Credits and license
 

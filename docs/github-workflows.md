@@ -1,86 +1,294 @@
 # GitHub Workflows
 
-Common GitHub hygiene, adopted from the 508 Devkit template this repo was
-generated from and kept because it's stack-agnostic.
+This document describes the GitHub Actions architecture of Soundboard NG.
+For the operational release procedure, see [deployment.md](deployment.md).
+For authentication and token management, see [secrets.md](secrets.md).
+For supply-chain security, see [supply-chain.md](supply-chain.md).
 
-## Default Files
+## Rollout Status
 
-Root `.github/` files are meant to be safe defaults for most repositories:
+The automated release synchronization architecture is implemented on
+the release-automation feature branch and has passed static workflow
+validation.
 
-- `.github/PULL_REQUEST_TEMPLATE.md`: prompts for summary, validation, risk, and screenshots.
-- `.github/ISSUE_TEMPLATE/bug_report.yml`: captures reproducible defects.
-- `.github/ISSUE_TEMPLATE/feature_request.yml`: captures product or workflow requests.
-- `.github/ISSUE_TEMPLATE/docs_request.yml`: captures documentation gaps.
-- `.github/ISSUE_TEMPLATE/config.yml`: keeps blank issues allowed and documents where to add discussion links.
-- `.github/workflows/ci.yml`: version-file check, ktlint, unit tests, Android
-  lint, and a debug APK build via `./gradlew`. See `docs/tooling.md` for the
-  pinned toolchain.
+Production rollout still requires:
 
-Keep these templates short. They should improve issue and PR quality without making lightweight collaboration feel bureaucratic.
+- Provisioning the `RELEASE_PLEASE_TOKEN` repository secret.
+- Completing local and GitHub CI validation.
+- Integrating the workflows into `develop` and `main`.
+- Activating the planned repository-wide Actions security settings.
+- Validating the complete workflow during the next actual release.
 
-Workflows pin third-party actions to commit SHAs and use `harden-runner` in audit mode. When applying this devkit, update pinned SHAs intentionally rather than floating back to moving tags.
+Until the new workflows reach `main`, the previous manual release
+synchronization procedure remains in effect.
 
-Plain checkout-and-run validation jobs should usually keep `contents: read` only.
-Do not add `pull-requests: read` unless the job explicitly calls PR APIs or
-posts PR comments.
+Do not create artificial releases solely to test the automation.
 
-If path-filtered jobs are used with branch protection, require a final aggregate
-job such as `ci-passed` instead of requiring every skipped job directly.
-When using `dorny/paths-filter` without `pull-requests: read`, set `token: ""`
-and check out enough history so the action uses git-based detection.
+## Workflow Overview
 
-## Release Workflows
+| Workflow                   | Trigger                                                        | Purpose                                                        |
+|----------------------------|----------------------------------------------------------------|----------------------------------------------------------------|
+| `ci.yml`                   | Pull requests, pushes to `main` and `develop`, manual dispatch | Regression tests, version consistency, code quality, debug APK |
+| `pr-title.yml`             | PR opened, edited, reopened or synchronized                    | Conventional Commit title validation                           |
+| `release-please.yml`       | Push to `main`, manual dispatch                                | Release PR management, GitHub tags and releases                |
+| `sync-release-version.yml` | Reusable workflow call, manual dispatch                        | Validate a release PR and synchronize derived version files    |
 
-Not devkit defaults — these are specific to shipping this app, and
-`docs/deployment.md` is the reference for them.
+The obsolete `release.yml` placeholder has been removed.
+No workflow automatically signs or publishes Android binaries to
+Google Play or F-Droid.
 
-- `.github/workflows/release.yml`: release-please grooms a release PR on every
-  merge to `main`; merging that PR tags a version and publishes to GitHub
-  Releases, Google Play, and the self-hosted F-Droid repository. Both jobs are
-  in one workflow because a tag or PR created with `GITHUB_TOKEN` does not
-  trigger a new workflow run.
-- `.github/workflows/pr-title.yml`: checks the PR title is a Conventional
-  Commit, since squash-merging makes it the commit subject release-please reads.
-  Deliberately a plain regex rather than a third-party action — a release-gating
-  check is a poor place to add a supply-chain dependency.
+## Continuous Integration
 
-`release.yml` is the only workflow here that needs write permissions or
-secrets, and it scopes them per job.
+The CI workflow performs the following checks:
 
-## Security Extras
+1. Test the version synchronization script, including symbolic links.
+2. Test release PR validation.
+3. Check consistency of derived version files.
+4. Run ktlint.
+5. Run unit tests.
+6. Run Android lint.
+7. Assemble a debug APK.
+8. Upload the debug APK as a CI artifact.
 
-Secret scanning and Dependency Review are extras, not default workflows.
+The debug APK artifact is retained for 14 days. It is not a signed
+production release artifact.
 
-Use `extras/github/gitleaks.yml.example` only when maintainers want CI history
-scanning for secrets and are ready to triage baseline findings or false
-positives.
+The local equivalent is `scripts/check-all.sh`. See
+[development.md](development.md) for the required development quality
+gate and [tooling.md](tooling.md) for the toolchain.
 
-Use `extras/github/dependency-review.yml.example` only when maintainers want
-GitHub dependency graph-based vulnerability, license, or dependency-change
-reporting.
+## Pull Request Title Validation
 
-## Dependency Review
+The `pr-title.yml` workflow validates PR titles against the project's
+Conventional Commit pattern.
 
-Dependency Review is not part of the default security workflow. It depends on
-GitHub's dependency graph and is best treated as vulnerability, license, and
-dependency-change reporting, not as the primary active supply-chain attack
-detector.
+Feature and fix PRs are normally squash-merged into `develop`, making
+the PR title the resulting commit subject. Normal merge commits from
+`develop` into `main` preserve those commit subjects for Release Please.
 
-Use `extras/github/dependency-review.yml.example` only when the repo owner wants
-GitHub dependency graph-based reporting. To enable it in a target repo:
+The title check deliberately uses a plain Bash regular expression
+instead of an external action. It requires neither a repository
+checkout nor network access.
 
-1. Enable GitHub's dependency graph for the repository.
-2. Copy `extras/github/dependency-review.yml.example` to `.github/workflows/dependency-review.yml`.
-3. Keep the workflow opt-in; do not gate it on `repository.private == false`.
+The PR title is passed to the script through an environment variable
+rather than interpolated directly into shell code.
 
-## CODEOWNERS
+## Release Automation
 
-Do not enable CODEOWNERS with placeholders. Copy `extras/github/CODEOWNERS.example` to `.github/CODEOWNERS` only after replacing owners with real GitHub users or teams.
+### Release Please
 
-Start broad, then make ownership more specific as code ownership becomes real. CODEOWNERS can affect required reviews and branch protection, so stale entries create workflow friction.
+The `release-please.yml` workflow runs on pushes to `main` and can also
+be dispatched manually from `main`.
 
-## Discussions
+It uses:
 
-Use `extras/github/community/DISCUSSION_TEMPLATE/questions.yml` only when the repository uses GitHub Discussions for support or product feedback.
+- `release-please-config.json` as the active configuration.
+- `.release-please-manifest.json` as the release manifest.
+- `RELEASE_PLEASE_TOKEN` for authenticated GitHub write operations.
 
-Discussion templates should be lighter than issue templates. Ask for the question, context, and a minimal example; avoid long pledges or community rules unless the project has an explicit support policy.
+Release Please creates or updates the release PR, including:
+
+- `version.txt`
+- `.release-please-manifest.json`
+- `CHANGELOG.md`
+
+When the action returns a release PR with a positive integer PR
+number, the workflow calls `sync-release-version.yml`.
+
+If the action returns no PR output or reports PR number `0` (no
+code changes), synchronization is skipped successfully. Invalid PR
+numbers cause the workflow to fail.
+
+After the release PR is manually merged, Release Please creates the
+corresponding Git tag and GitHub Release.
+
+### Release Version Synchronization
+
+The `sync-release-version.yml` workflow is shared by automatic release
+synchronization and manual recovery.
+
+It runs only in the `main` workflow context and checks out the trusted
+synchronization scripts from the triggering commit.
+
+The synchronization procedure:
+
+1. Validate the release PR using `scripts/sync-release-pr.sh`.
+2. Determine its head branch, exact head SHA and expected version.
+3. Check out the validated release commit.
+4. Run the trusted `scripts/sync-version.sh` against that worktree.
+5. Verify the synchronized version files.
+6. Stage only the permitted derived files.
+7. Commit changes if synchronization is necessary.
+8. Revalidate the release PR before pushing.
+9. Push the synchronization commit using the release PAT.
+
+The PR validator checks the PR number, state, draft status, repositories,
+base branch, authenticated author, pending-release label, head branch,
+head SHA and release title.
+
+The expected version is extracted from the release PR title and checked
+against the release metadata.
+
+The derived files are:
+
+- `app/build.gradle.kts`
+- `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`
+
+The synchronization script checks consistency between `version.txt`,
+the release manifest and the latest changelog entry.
+
+No commit is created if the derived files are already synchronized.
+
+The workflow uses a normal fast-forward push. It does not force-push
+the release branch. If the PR changes during synchronization, the
+workflow fails rather than intentionally overwriting newer changes.
+
+### Release PR CI
+
+The fine-grained PAT is used for Release Please and the synchronization
+push so that normal pull request events can trigger CI without the
+restrictions associated with bot-generated `GITHUB_TOKEN` events.
+
+The initial release PR may trigger CI before its derived files have
+been synchronized. That initial version check may fail.
+
+This is acceptable: the synchronization commit triggers a new PR
+validation run, and the required checks must pass for the current PR
+head before merging.
+
+The synchronization workflow does not manually dispatch CI.
+
+### Manual Recovery
+
+If automatic synchronization fails, inspect the failed workflow and
+resolve its underlying cause first.
+
+Release Please normally returns no PR output when an existing release
+PR remains unchanged. Rerunning Release Please alone may therefore
+not retry a previously failed synchronization. Use the manual
+recovery workflow in this case.
+
+The `Sync release version` workflow can then be dispatched from `main`
+using the open release PR number:
+
+    gh workflow run sync-release-version.yml --ref main -f pr_number=42
+
+Replace `42` with the actual release PR number.
+
+The manual dispatch uses the same validation and synchronization logic
+as the automatic workflow.
+
+Do not bypass required checks, force-push release branches or manually
+create release tags to work around a synchronization failure.
+
+See [deployment.md](deployment.md) for the operational release and
+recovery procedure.
+
+## CI Concurrency
+
+Normal pull requests use a PR-specific concurrency group. A newer run
+can cancel an older run in the same group.
+
+Release PRs use a concurrency group that additionally includes the PR
+head SHA. They are identified by the Release Please head-branch prefix.
+
+This prevents a delayed run for an older release commit from cancelling
+the validation run for a newer release commit.
+
+Runs for the same release commit may still cancel one another.
+Different release commits may be validated concurrently.
+
+Pushes to `main` retain branch-specific concurrency without cancelling
+an already running job. Other branch and manual CI runs retain the
+existing ref-based concurrency behavior.
+
+## Branch Protection
+
+The `main` branch requires the following GitHub Actions checks:
+
+- `conventional-commit`
+- `build`
+
+Strict status checks require the PR branch to be up to date before
+merging.
+
+Release PRs are merged manually after successful validation. No workflow
+automatically approves or merges a PR.
+
+The release automation does not change the existing branch protection
+configuration.
+
+## Workflow Security
+
+All active workflows explicitly restrict `GITHUB_TOKEN` permissions to:
+
+    permissions:
+      contents: read
+
+The release PAT provides the separate write access required by the
+release workflows. A missing or invalid PAT must not silently fall back
+to `GITHUB_TOKEN`.
+
+All external action references are pinned to full commit SHAs.
+Local reusable workflows are referenced by their repository paths.
+
+Harden-Runner is used in audit mode in CI, Release Please and release
+version synchronization.
+
+The PR title workflow deliberately remains free of external actions.
+
+All checkout steps use `persist-credentials: false`.
+
+The `main` context checks are operational safeguards, not an
+independent security boundary against users who can modify trusted
+workflow code. Repository write access and workflow changes must
+therefore remain controlled.
+
+Audit mode provides network visibility but does not enforce an
+outbound network allowlist.
+
+Repository-wide SHA-pinning enforcement and more restrictive default
+workflow permissions are planned for activation after the new
+workflows have reached `main`.
+
+See [supply-chain.md](supply-chain.md) for the security policy and
+[secrets.md](secrets.md) for token management.
+
+## Repository Templates
+
+The repository retains the following lightweight collaboration
+templates:
+
+- `.github/PULL_REQUEST_TEMPLATE.md`
+- `.github/ISSUE_TEMPLATE/bug_report.yml`
+- `.github/ISSUE_TEMPLATE/feature_request.yml`
+- `.github/ISSUE_TEMPLATE/docs_request.yml`
+- `.github/ISSUE_TEMPLATE/config.yml`
+
+Keep these templates concise and focused on reproducibility,
+validation and relevant risks.
+
+## Optional Security and Collaboration Features
+
+The following inherited templates are optional and are not part of
+the active workflow architecture:
+
+- `extras/github/gitleaks.yml.example`
+- `extras/github/dependency-review.yml.example`
+- `extras/github/CODEOWNERS.example`
+- `extras/github/community/DISCUSSION_TEMPLATE/questions.yml`
+
+Enable secret scanning or Dependency Review only after deciding how
+findings will be reviewed and maintained.
+
+Dependency Review requires GitHub's dependency graph and is primarily
+a dependency-change, vulnerability and license reporting mechanism.
+
+Enable CODEOWNERS only with real maintainers or teams and after
+considering its interaction with required reviews.
+
+Use discussion templates only if GitHub Discussions becomes part of
+the project's support or feedback process.
+
+No additional scanners, ownership rules or collaboration workflows
+are introduced by the release automation changes.
