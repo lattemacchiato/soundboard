@@ -33,7 +33,7 @@ Create a fine-grained PAT with the following configuration:
 | Resource owner      | `lattemacchiato`           |
 | Repository access   | Only selected repositories |
 | Selected repository | `soundboard`               |
-| Expiration          | 12 months                  |
+| Expiration          | No expiration              |
 | Repository secret   | `RELEASE_PLEASE_TOKEN`     |
 
 Use the following initial repository permissions:
@@ -64,7 +64,7 @@ https://github.com/settings/personal-access-tokens
 
 1. Select **Generate new token**.
 2. Enter the token name and an appropriate description.
-3. Set the expiration date to 12 months from creation.
+3. Select **No expiration**.
 4. Select `lattemacchiato` as the resource owner.
 5. Restrict repository access to `soundboard`.
 6. Configure the repository permissions listed above.
@@ -159,14 +159,29 @@ See [github-workflows.md](github-workflows.md) for the workflow
 architecture and [supply-chain.md](supply-chain.md) for the
 repository security policy.
 
-## Token Expiration and Rotation
+## Token Lifetime and Rotation
 
-The release PAT is intentionally time-limited.
+The release PAT is intentionally configured without an expiration
+date. This is a deliberate maintainer decision to avoid release
+interruptions caused by expired credentials.
 
-Record its expiration date in the maintainer's password manager
-and create a reminder at least 30 days before expiration.
+This decision accepts the increased potential exposure period
+in the event of an undetected token compromise.
 
-For planned rotation:
+Risk mitigation relies on secure credential storage, least-privilege
+permissions and restriction to a single repository.
+
+Use a separate PAT for each project. Do not extend the Soundboard NG
+release PAT to other repositories.
+
+No calendar-based token rotation is required. Review the token scope
+and permissions when the release architecture or security requirements
+change.
+
+Replace or revoke the token when it is no longer required, when its
+permissions need to change, or when compromise is suspected.
+
+For planned token replacement:
 
 1. Create a replacement fine-grained PAT with the same repository
    scope and validated permissions.
@@ -175,9 +190,7 @@ For planned rotation:
 4. Validate the replacement token during the next legitimate
    release operation.
 5. Revoke the previous token once the replacement is validated.
-6. Update the password manager entry and expiration reminder.
-
-Plan rotation sufficiently early to avoid interrupting a release.
+6. Update the password manager entry.
 
 Use the same GitHub account for the replacement token so that
 existing release PR author validation remains compatible.
@@ -318,11 +331,18 @@ permission and appropriate sanitization.
 
 ## Rollout Status
 
-The fine-grained PAT architecture has been implemented but has
-not yet completed production validation.
+The fine-grained PAT architecture has been implemented and
+validated through local regression tests and GitHub CI.
 
-The token and repository secret must be provisioned before the
-new release workflows are integrated into `main`.
+The release PAT and the `RELEASE_PLEASE_TOKEN` repository secret
+were provisioned on 2026-12-16.
+
+The repository secret has been verified to exist. Its functional
+validity and permissions have not yet been confirmed through a
+production release operation.
+
+Integration of the new release workflows into `main` and activation
+of the planned repository security settings are still pending.
 
 The initial token permissions, authenticated PR author validation,
 release PR labels and automatic CI triggering must be confirmed
