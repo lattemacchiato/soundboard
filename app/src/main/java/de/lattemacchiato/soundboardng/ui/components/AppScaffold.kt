@@ -1,14 +1,16 @@
 package de.lattemacchiato.soundboardng.ui.components
 
 import android.app.Activity
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.FolderOpen
@@ -44,7 +46,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import de.lattemacchiato.soundboardng.R
 import de.lattemacchiato.soundboardng.SoundboardApp
-import de.lattemacchiato.soundboardng.audio.PlaybackService
 import de.lattemacchiato.soundboardng.audio.PlaybackStatus
 import de.lattemacchiato.soundboardng.ui.navigation.AppNavHost
 import de.lattemacchiato.soundboardng.ui.navigation.Destination
@@ -76,16 +77,23 @@ fun AppScaffold() {
     var deleteBoardId by remember { mutableStateOf<String?>(null) }
     var confirmExit by remember { mutableStateOf(false) }
     var boardSelectorOpenedFromTitle by remember { mutableStateOf(false) }
-    val playbackStatuses by app.engine.statuses.collectAsState()
 
     fun exitAndStop() {
-        // release() cancels fades and releases paused AND playing players.
-        // Do not call releaseAll(): it permanently disables this Application engine.
-        app.engine.statuses.value.keys
-            .toList()
-            .forEach(app.engine::release)
-        context.stopService(Intent(context, PlaybackService::class.java))
-        activity?.finish()
+        app.engine.stopAllImmediately()
+        activity?.finishAndRemoveTask()
+    }
+
+    fun requestExit() {
+        val hasPendingPlayback =
+            app.engine.playbackActivity.value.requiresPlaybackService ||
+                app.engine.statuses.value.values
+                    .any { it == PlaybackStatus.PAUSED }
+
+        if (hasPendingPlayback) {
+            confirmExit = true
+        } else {
+            exitAndStop()
+        }
     }
 
     // Stop and release only the old board's players. releaseAll() would make
@@ -143,7 +151,9 @@ fun AppScaffold() {
         drawerState = drawerState,
         gesturesEnabled = !locked,
         drawerContent = {
-            ModalDrawerSheet {
+            ModalDrawerSheet(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
                 Row(
                     modifier =
                         Modifier
@@ -219,6 +229,21 @@ fun AppScaffold() {
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                     )
                 }
+                if (!locked) {
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null) },
+                        label = { Text(stringResource(R.string.nav_exit)) },
+                        selected = false,
+                        onClick = {
+                            scope.launch {
+                                drawerState.close()
+                                if (!locked) requestExit()
+                            }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
             }
         },
     ) {
@@ -247,13 +272,7 @@ fun AppScaffold() {
                 }
             },
             onDeleteBoard = { if (!locked && boards.size > 1) deleteBoardId = activeBoardId },
-            onExitRequested = {
-                if (playbackStatuses.values.any { it == PlaybackStatus.PLAYING || it == PlaybackStatus.PAUSED }) {
-                    confirmExit = true
-                } else {
-                    exitAndStop()
-                }
-            },
+            onExitRequested = { requestExit() },
             onReturnToDrawer = {
                 val fromTitle =
                     currentRoute == Destination.BoardSelector.route &&

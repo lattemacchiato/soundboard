@@ -56,7 +56,8 @@ volume, each independently startable and stoppable. Options considered:
   Chosen. Costs ~1–2 MB of APK and one player object per *playing* sound.
 
 Players are created lazily on first play and retained while paused (so resume
-is instant), then released when the sound leaves the board.
+is instant). They are released when the sound leaves the board or playback
+is explicitly stopped.
 
 **Not `MediaSessionService`.** A `MediaSession` maps 1:1 to a single `Player`,
 and this app has *N*. Trying to expose a mixer through one session means
@@ -69,19 +70,106 @@ is added to the product.
 ## Engine In Application, Service For Lifetime Only
 
 `SoundboardEngine` is owned by `SoundboardApp` (the `Application`), not by
-`PlaybackService`. The service exists solely to keep the process alive and show
-the notification Android requires in exchange; it reads engine state and never
-owns players.
+`PlaybackService`. The service maintains foreground lifetime and notification
+state and requests engine cleanup on task removal or the notification's
+Stop All action. It never owns players.
 
 The alternative — players inside the service, UI bound to it — puts an
 asynchronous `bindService` handshake between a tap and a sound, and forces every
 UI action to handle "not bound yet". Since the engine has to outlive the
-Activity but not the process, the Application is the correct scope, and the
-service becomes a small, stateless mirror.
+Activity but not the process, the Application is the correct scope.
 
-Consequence: the engine is main-thread-only (ExoPlayer requires single-threaded
-access from its creating thread), which is fine because every caller is either
-Compose or the service's main-dispatcher scope.
+The engine is main-thread-only (ExoPlayer requires single-threaded access
+from its creating thread).
+
+`PlaybackActivityState` summarizes three independent reasons to retain
+the foreground service:
+
+- Sounds currently playing, including playback fades.
+- Pending asynchronous folder loads.
+- Sounds awaiting automatic resumption after transient audio focus loss.
+
+Manually paused sounds alone do not require a foreground service.
+
+The engine publishes this state after complete synchronous transitions
+using `withPlaybackTransition`. Nested transitions publish only when the
+outermost transition completes, preventing intermediate inactive states
+from prematurely terminating the service. Transitions must never span
+suspension points.
+
+The service promotes itself to the foreground before evaluating whether
+it is still needed. It observes playback activity and stops itself when
+no active or automatically resumable playback remains. Regular
+state-driven termination uses `stopSelfResult(latestStartId)` to protect
+against stopping a newer pending service start. Explicit task removal
+is a deliberate exception, described below. The UI does not directly
+stop the service.
+
+## Reusable Playback Cleanup
+
+`stopAllImmediately()` is the common cleanup operation for explicit exit,
+task removal, the soundboard's Stop All action and the notification's
+Stop All action.
+
+It cancels pending folder loads, playback fades and segment monitoring,
+releases all engine-owned players and audio focus, clears automatic
+resumption state and resets transient playback state.
+
+Cleanup is immediate, without fade-out, and preserves soundboard
+configuration, audio references, user settings and the engine's ability
+to play sounds again.
+
+`releaseAll()` additionally cancels the engine's coroutine scope. It is
+terminal cleanup and must not be used for ordinary playback shutdown
+while the Application remains alive.
+
+## Explicit Exit And Android Task Removal
+
+Ordinary backgrounding, screen locking and Activity recreation do not
+stop regular soundboard playback.
+
+Removing the application task from Android Recents requests immediate
+playback cleanup through `PlaybackService.onTaskRemoved()`.
+
+Android may allocate an internal service start ID for task removal
+without delivering it through `onStartCommand()`. This was reproduced
+on the Samsung SM-T580 running Android 8.1 (API 27): the engine became
+fully inactive, but `stopSelfResult(latestStartId)` returned false
+because the internally assigned start ID had advanced. The foreground
+service and its notification remained active.
+
+Explicit task removal therefore performs engine cleanup, removes the
+foreground notification with `stopForeground(STOP_FOREGROUND_REMOVE)`
+and terminates the service with `stopSelf()`, independently of the
+last delivered start ID. This exception must not be replaced with
+the regular state-driven termination path.
+
+The small residual race with a new playback request during immediate
+application reopening is deliberately accepted rather than introducing
+additional lifecycle coordination. Rapid reopening and playback
+transitions are covered by regression test LC-25 in
+[development.md](docs/development.md).
+
+The navigation drawer provides an explicit Exit action when performance
+lock mode is disabled. Exit and system Back from the soundboard share
+the same confirmation logic:
+
+- Playing, paused or pending playback requires confirmation.
+- Without pending playback, exit proceeds without confirmation.
+- Cancellation leaves playback unchanged.
+- Confirmed exit stops playback immediately and removes the task using
+  `finishAndRemoveTask()`.
+
+Existing system Back behaviour in performance lock mode is preserved.
+
+`MainActivity.onDestroy()` performs supplementary cleanup when
+`isFinishing` is true. This is best-effort cleanup, particularly when
+only manually paused sounds remain and the foreground service has
+already stopped.
+
+Android does not guarantee Activity destruction callbacks in every
+task-removal scenario. No process termination or permanently running
+service is introduced solely to cover that remaining edge case.
 
 ## Audio Focus Held Centrally, Not Per Player
 
@@ -92,10 +180,16 @@ would duck and pause one another.
 
 Instead every player is built with `handleAudioFocus = false` and
 `AudioFocusHolder` owns exactly one `AUDIOFOCUS_GAIN` request for the engine as
-a whole: taken when the first sound starts, abandoned when the last stops.
-Transient loss pauses the playing set and remembers it so focus regain restores
-exactly that set; `CAN_DUCK` scales every player by a shared duck factor without
-touching the user's configured percentages.
+a whole: taken when playback starts and abandoned when no playing sounds
+or sounds awaiting automatic resumption remain.
+
+Transient loss pauses the playing set and remembers it so focus regain
+can restore that set; `CAN_DUCK` scales every player by a shared duck
+factor without touching the user's configured percentages.
+
+Explicit playback cleanup clears the remembered set and resets the
+duck factor, preventing subsequent focus regain from restarting sounds
+that have been explicitly stopped.
 
 ## Volume Is Linear Amplitude, Relative To System Volume
 
@@ -160,10 +254,20 @@ Android's standard notification layout shows at most three actions, and this app
 can have any number of sounds playing. Per-sound controls would need a custom
 `RemoteViews` layout that degrades past three or four rows.
 
-The notification therefore reports a count ("3 sounds playing") with a single
-"Stop all" action, and tapping it opens the app where per-sound control already
-lives. Playback continues if the user denies `POST_NOTIFICATIONS`; only the
-notification and its Stop All are withheld.
+The notification reports a count ("3 sounds playing") when sounds are
+playing, or a status message while folder audio is loading or playback
+is temporarily paused awaiting audio focus regain.
+
+It provides a single "Stop all" action, and tapping the notification
+opens the app where per-sound control already lives.
+
+Stop All performs immediate playback cleanup rather than pausing sounds.
+It also cancels pending loads and automatic resumption. The foreground
+notification is removed when the service terminates.
+
+Playback continues if the user denies `POST_NOTIFICATIONS`; the
+notification and its Stop All action are unavailable in the notification
+drawer.
 
 ## One-Shot And Simultaneous Playback Defaults
 
@@ -181,6 +285,11 @@ persisted settings and sound configurations are preserved.
 Segment previews respect the simultaneous playback setting. Opening or editing
 the segment dialog does not interrupt playback. Starting a preview stops
 currently playing sounds only when simultaneous playback is disabled.
+
+Unlike regular soundboard playback, segment previews are editor-local.
+They stop when the editor's lifecycle reaches `ON_STOP` and do not resume
+automatically when the user returns. The preview player is released when
+the dialog is disposed.
 
 Explicit segmented controls distinguish one-shot from looping playback and
 make the available tap behaviours directly visible.
@@ -331,9 +440,24 @@ commit directly to `main`, which means either leaving `main` unprotected or
 granting a bot a branch-protection bypass. The release-PR model needs neither:
 the bot only ever opens a PR, and a human merge is the deliberate act.
 
-Both jobs live in one workflow run, which reads oddly until you know why: a tag
-or PR created with `GITHUB_TOKEN` does not trigger another workflow. A separate
-tag-triggered publish workflow is the obvious design and silently never fires.
+Release Please manages the release PR, tags and GitHub releases.
+A reusable synchronization workflow validates the release PR and
+synchronizes derived version files before maintainer approval.
+
+Both workflows use a repository-scoped fine-grained PAT provided through
+`RELEASE_PLEASE_TOKEN` for authenticated write operations. This allows
+release PR creation and synchronization pushes to trigger normal CI
+events without the restrictions associated with `GITHUB_TOKEN`.
+
+The regular `GITHUB_TOKEN` remains read-only. There is no fallback to
+it for release write operations, no branch-protection bypass and no
+automatic release PR approval or merge.
+
+Android binary signing, physical-device acceptance and publication
+remain separate, controlled maintainer operations.
+
+See `docs/github-workflows.md`, `docs/deployment.md` and `docs/secrets.md`
+for workflow details, operational procedures and credential management.
 
 ## `versionCode` Is Derived From `version.txt`, And Stays A Literal
 
@@ -350,25 +474,35 @@ version, so an expression there ends automatic f-droid.org releases with no
 error anywhere. Generating literals into the file keeps both properties. CI runs
 `scripts/sync-version.sh --check` so the generated values cannot go stale.
 
-## Two F-Droid Paths, Because Neither Alone Is Enough
+## F-Droid Distribution: Public Repository And Optional Self-Hosting
 
-The app publishes to a self-hosted F-Droid repository on `gh-pages` *and* is
-submitted to f-droid.org. They solve different halves of the problem.
+Soundboard NG targets distribution through f-droid.org in addition to
+Google Play and signed APKs published through GitHub Releases.
+The f-droid.org submission is pending.
 
-f-droid.org gives discovery — users find the app by searching in the client they
-already have — but nothing can be pushed to it from CI. It builds and signs on
-its own infrastructure, on its own schedule, and each release reaches users days
-later. The self-hosted repository is the opposite: fully automated and live
-within minutes of a release, but users must add a URL by hand.
+f-droid.org provides discovery through the existing F-Droid client.
+It builds and signs applications on its own infrastructure and follows
+its own review and release schedule.
 
-The cost of running both is that they sign with different keys, so a user cannot
-switch between them without uninstalling. That is inherent to f-droid.org's
-build model, not to this choice; F-Droid's reproducible-builds process is the
-eventual fix.
+A self-hosted F-Droid repository is an optional additional distribution
+channel. It would allow maintainer-controlled publication timing, but
+users would need to add the repository URL manually.
 
-The self-hosted repo is a git branch rather than a deployed directory because an
-F-Droid repository is cumulative — every published version stays in the index —
-so each run must add to the previous state rather than replace it.
+The repository retains configuration, metadata and publication tooling
+for this option. Self-hosted publication is not currently active.
+Historical upstream configuration, package IDs, URLs and signing
+requirements must be validated before activation.
+
+Distribution channels using different signing keys cannot provide
+in-place updates to each other's installations. Reproducible builds
+may offer a future solution for compatible signing across channels.
+
+If self-hosting is activated, publication must preserve the intended
+repository history and index rather than accidentally replacing
+previously published releases.
+
+See `docs/deployment.md` for distribution procedures and
+`docs/secrets.md` for credential requirements.
 
 ## The f-droid.org Submission File Carries No Comments
 
@@ -428,9 +562,61 @@ and publication procedures.
 
 ## Deferred: Instrumented (`androidTest`) Coverage
 
-Unit tests cover the pure logic: library mutations, persistence round-trips and
-corruption handling, and the dial's angle→percent mapping. The parts that are
-not covered — ExoPlayer behaviour, the foreground service lifecycle, SAF
-permission persistence — all need a real device or emulator and are verified by
-hand for now. Add `androidTest` coverage when the audio layer next changes
-shape.
+JVM unit tests cover pure logic, including library mutations, persistence
+round-trips, corruption handling, volume mapping and the derived
+foreground-service requirements represented by `PlaybackActivityState`.
+
+The playback lifecycle changes for UF-06 and UF-07 extend unit test
+coverage of the service lifetime decision logic. These tests do not
+exercise actual ExoPlayer behaviour, asynchronous engine transitions
+or the Android foreground service lifecycle.
+
+Introducing instrumented test infrastructure as part of these changes
+was deliberately deferred to keep the implementation and review scope
+focused.
+
+Instrumented coverage of the playback engine and foreground service
+lifecycle is tracked as a separate backlog item. It should include
+reproducible audio test fixtures, reusable playback cleanup, pending
+folder loads, service lifecycle transitions and audio focus handling.
+
+The UF-06 and UF-07 device acceptance demonstrated that a pending
+asynchronous folder load cannot reliably be reproduced through
+manual interaction, even with approximately 1,000 audio files on
+the Android 8.1 test tablet.
+
+Future instrumented tests must provide a deterministic way to
+hold an asynchronous folder load in progress and verify cancellation
+through all four playback cleanup paths:
+
+- Android task removal (LC-04).
+- Explicit exit (LC-12b).
+- Stop All from the application UI (LC-14b).
+- Stop All from the playback notification (LC-15b).
+
+For each cleanup path, verify that:
+
+- The pending folder load is cancelled.
+- No delayed player creation or playback occurs after cancellation.
+- The derived `PlaybackActivityState` returns to its inactive state.
+- The foreground service and its notification terminate.
+- Subsequent playback remains functional.
+
+Use controlled test fixtures or suitable test seams rather than
+artificial loading delays in production code.
+
+Successful rapid folder playback start and stop tests do not replace
+deterministic verification of cancellation during a pending load.
+
+Until that coverage is available, lifecycle changes require explicit
+manual regression testing on physical devices, including the supported
+Android 8.1 test tablet and a current Android device.
+
+Instrumented tests complement rather than replace physical-device
+acceptance testing. SAF permission persistence and other platform
+integration behaviour also remain candidates for future instrumented
+coverage.
+
+See `docs/development.md` for the manual regression test procedure
+and `docs/testing/uf-06-07-acceptance.md` for the recorded device
+acceptance results and accepted test limitations.

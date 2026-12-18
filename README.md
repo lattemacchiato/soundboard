@@ -25,6 +25,8 @@ Designed for reliable audio cue playback, with precise playback control and a si
 - Folder playback in alphabetical or shuffled order
 - Shuffle without repetition until every file has played once
 - Visual indication of active playback and fading
+- Background playback with notification controls and immediate Stop All
+- Explicit app exit and automatic playback shutdown when removing the app from Android Recents
 
 ### Organization and live operation
 
@@ -96,8 +98,22 @@ Performance lock mode simplifies operation during live shows:
 - Separate restart and play/pause buttons are hidden.
 - Volume and playback status indicators remain visible.
 - Editing and configuration controls are disabled.
+- The navigation drawer and its Exit action are unavailable.
 
 Configure sounds before the performance, then enable lock mode for straightforward operation during the show.
+
+## Background playback and exit
+
+Regular soundboard playback continues when you press Home, switch to another app or turn off the screen.
+
+- **Playback notification:** Shows the number of playing sounds or indicates that playback is loading or temporarily paused.
+- **Stop all:** Immediately stops all playing and paused sounds, cancels pending playback and prevents automatic resumption. Available on the soundboard and in the playback notification.
+- **Exit:** Open the navigation drawer and select **Exit** to stop playback and close the app. Confirmation is required if sounds are playing, paused or still loading.
+- **Android Recents:** Removing Soundboard NG from the recent apps overview stops playback instead of leaving sounds playing in the background.
+
+Stopping all sounds or exiting the app does not change your saved soundboards, audio references or playback settings.
+
+The Exit action in the navigation drawer is unavailable in performance lock mode.
 
 ## Folder playback
 
@@ -116,6 +132,7 @@ Individual audio files can be configured to play only a selected portion instead
 - Leave the end position empty to play until the end of the file.
 - Use **Preview** to audition the selected segment before saving.
 - Starting a preview stops currently playing sounds when simultaneous playback is disabled. When simultaneous playback is enabled, other sounds may continue playing.
+- Unlike regular soundboard playback, segment previews stop when the app moves into the background and do not resume automatically.
 - Use **Reset** to restore playback of the complete file.
 - Looping repeats the selected segment rather than the complete recording.
 - Fade-in and fade-out also apply to playback segments.

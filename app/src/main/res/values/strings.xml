@@ -46,6 +46,7 @@
     <string name="nav_soundboard">Soundboard</string>
     <string name="nav_about">About</string>
     <string name="nav_licenses">Licenses</string>
+    <string name="nav_exit">Exit</string>
     <string name="nav_back">Back</string>
 
     <!-- ===================================================================
@@ -97,7 +98,10 @@
 
     <!-- Playback notification -->
     <string name="playback_channel_name">Playback</string>
-    <string name="playback_channel_description">Shown while sounds are looping, so playback keeps running in the background.</string>
+    <string name="playback_channel_description">Shown during playback so sounds can continue playing in the background.</string>
+    <string name="playback_notification_loading">Loading sounds…</string>
+    <string name="playback_notification_pending_resume">Playback temporarily paused</string>
+    <string name="playback_notification_inactive">No active playback</string>
     <string name="stop_all">Stop all</string>
     <plurals name="sounds_playing">
         <item quantity="one">%d sound playing</item>
@@ -141,7 +145,7 @@
     <string name="board_delete_title">Delete board?</string>
     <string name="board_delete_message">The board and its sound entries will be removed. Audio files will not be deleted.</string>
     <string name="exit_title">Exit Soundboard?</string>
-    <string name="exit_message">One or more sounds are playing or paused. Exiting will stop all playback.</string>
+    <string name="exit_message">Sounds are playing, paused or still loading. Exiting will stop all playback.</string>
     <string name="exit_stop_all">Exit &amp; Stop All</string>
     <plurals name="boards_total">
         <item quantity="one">%d board total</item>

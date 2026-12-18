@@ -64,11 +64,12 @@ class SoundboardViewModel(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
-    /** True while anything is audible; the screen uses it to offer "Stop all". */
-    val anyPlaying: StateFlow<Boolean> =
-        engine.statuses
-            .map { statuses -> statuses.any { it.value == PlaybackStatus.PLAYING } }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+    /** True when active, pending or paused playback can be stopped. */
+    val canStopAll: StateFlow<Boolean> =
+        combine(engine.playbackActivity, engine.statuses) { activity, statuses ->
+            activity.requiresPlaybackService ||
+                statuses.any { it.value == PlaybackStatus.PAUSED }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     fun toggle(sound: Sound) {
         if (sound.id in pendingSegmentUpdates) return
@@ -175,11 +176,9 @@ class SoundboardViewModel(
         engine.prepareSegmentPreview()
     }
 
-    /** Stop every playing or paused sound immediately, resetting playback state. */
+    /** Immediately stops all playback, including pending loads and automatic resumption. */
     fun stopAll() {
-        engine.statuses.value.keys
-            .toList()
-            .forEach(engine::release)
+        engine.stopAllImmediately()
     }
 
     fun add(uris: List<Uri>) {

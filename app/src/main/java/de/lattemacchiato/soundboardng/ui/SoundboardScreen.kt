@@ -74,7 +74,7 @@ fun SoundboardScreen(
     viewModel: SoundboardViewModel = viewModel(factory = SoundboardViewModel.Factory),
 ) {
     val rows by viewModel.rows.collectAsStateWithLifecycle()
-    val anyPlaying by viewModel.anyPlaying.collectAsStateWithLifecycle()
+    val canStopAll by viewModel.canStopAll.collectAsStateWithLifecycle()
     val locked by viewModel.locked.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -164,7 +164,7 @@ fun SoundboardScreen(
                         ),
                 )
             }
-            if (anyPlaying) {
+            if (canStopAll) {
                 IconButton(onClick = viewModel::stopAll) {
                     Icon(Icons.Filled.StopCircle, contentDescription = stringResource(R.string.stop_all))
                 }

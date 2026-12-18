@@ -19,6 +19,7 @@ import de.lattemacchiato.soundboardng.data.PlaybackOrder
 import de.lattemacchiato.soundboardng.data.Sound
 import de.lattemacchiato.soundboardng.data.SoundType
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -251,146 +252,192 @@ class SoundboardEngine(
     /** Sounds paused by focus loss, to be resumed if focus comes back. */
     private val pausedByFocusLoss = mutableSetOf<String>()
 
-    /** True while any sound is audible — drives the foreground service lifetime. */
+    private val _playbackActivity = MutableStateFlow(PlaybackActivityState())
+
+    private var playbackTransitionDepth = 0
+
+    /**
+     * Defers playback activity publication until the outermost
+     * synchronous playback transition has completed.
+     *
+     * All transitions run on the main thread.
+     */
+    private inline fun <T> withPlaybackTransition(block: () -> T): T {
+        playbackTransitionDepth++
+        try {
+            return block()
+        } finally {
+            playbackTransitionDepth--
+            if (playbackTransitionDepth == 0) {
+                publishPlaybackActivity()
+            }
+        }
+    }
+
+    /**
+     * Active and automatically resumable playback activities.
+     *
+     * Used by PlaybackService to determine its required lifetime.
+     */
+    val playbackActivity: StateFlow<PlaybackActivityState> =
+        _playbackActivity.asStateFlow()
+
+    /**
+     * Publishes a snapshot of the current playback activities.
+     *
+     * Call only after a playback state transition is complete.
+     */
+    private fun publishPlaybackActivity() {
+        _playbackActivity.value =
+            PlaybackActivityState(
+                playingCount = _statuses.value.count { it.value == PlaybackStatus.PLAYING },
+                loadingCount = folderLoadJobs.size,
+                pendingResumeCount = pausedByFocusLoss.size,
+            )
+    }
+
+    /** True while at least one sound has PLAYING status. */
     val isAnythingPlaying: Boolean
         get() = _statuses.value.any { it.value == PlaybackStatus.PLAYING }
 
-    fun play(sound: Sound) {
-        if (folderLoadJobs[sound.id]?.isActive == true) return
+    fun play(sound: Sound): Unit =
+        withPlaybackTransition {
+            if (folderLoadJobs[sound.id]?.isActive == true) return
 
-        if (
-            sound.type == SoundType.FOLDER &&
-            (
-                players[sound.id] == null ||
-                    folderPlaybackOrders[sound.id] != sound.playbackOrder
-            )
-        ) {
-            if (players[sound.id] != null) {
-                release(sound.id)
-            }
-
-            // Immediate visual feedback while the folder is being loaded.
-            if (sound.fadeInMs > 0) {
-                fadeStateTracker.start(
-                    sound.id,
-                    FadeStateTracker.State.FADING_IN,
-                )
-            }
-
-            loadFolder(sound) { player ->
-                gains[sound.id] = sound.gain
-                cancelFade(sound.id)
-                fadeFactors[sound.id] = 0f
-                updateVolume(sound.id)
-
-                player.repeatMode =
-                    when {
-                        !sound.loop -> Player.REPEAT_MODE_OFF
-                        sound.playbackOrder == PlaybackOrder.SHUFFLE ->
-                            Player.REPEAT_MODE_OFF
-                        else -> Player.REPEAT_MODE_ALL
-                    }
-
-                if (!focus.request()) return@loadFolder
-                stopOtherPlayingSounds(sound.id)
-                if (!focus.request()) return@loadFolder
-
-                pausedByFocusLoss.remove(sound.id)
-                player.play()
-                setStatus(sound.id, PlaybackStatus.PLAYING)
-                animateFade(
-                    id = sound.id,
-                    target = 1f,
-                    durationMs = sound.fadeInMs,
-                    showFeedback = true,
-                )
-            }
-            return
-        }
-
-        // A player that hit an error stays in that state and ignores play(),
-        // so retrying a restored file needs a fresh one.
-
-        if (_statuses.value[sound.id] == PlaybackStatus.UNAVAILABLE) {
-            players.remove(sound.id)?.release()
-        }
-        val player = players.getOrPut(sound.id) { buildPlayer(sound) }
-        playerSounds[sound.id] = sound
-        gains[sound.id] = sound.gain
-        cancelFade(sound.id)
-        fadeFactors[sound.id] = 0f
-        updateVolume(sound.id)
-
-        player.repeatMode =
-            when {
-                !sound.loop -> Player.REPEAT_MODE_OFF
+            if (
                 sound.type == SoundType.FOLDER &&
-                    sound.playbackOrder == PlaybackOrder.SHUFFLE ->
-                    Player.REPEAT_MODE_OFF
-                sound.type == SoundType.FOLDER -> Player.REPEAT_MODE_ALL
-                else -> Player.REPEAT_MODE_ONE
+                (
+                    players[sound.id] == null ||
+                        folderPlaybackOrders[sound.id] != sound.playbackOrder
+                )
+            ) {
+                if (players[sound.id] != null) {
+                    release(sound.id)
+                }
+
+                // Immediate visual feedback while the folder is being loaded.
+                if (sound.fadeInMs > 0) {
+                    fadeStateTracker.start(
+                        sound.id,
+                        FadeStateTracker.State.FADING_IN,
+                    )
+                }
+
+                loadFolder(sound) { player ->
+                    gains[sound.id] = sound.gain
+                    cancelFade(sound.id)
+                    fadeFactors[sound.id] = 0f
+                    updateVolume(sound.id)
+
+                    player.repeatMode =
+                        when {
+                            !sound.loop -> Player.REPEAT_MODE_OFF
+                            sound.playbackOrder == PlaybackOrder.SHUFFLE ->
+                                Player.REPEAT_MODE_OFF
+                            else -> Player.REPEAT_MODE_ALL
+                        }
+
+                    if (!focus.request()) return@loadFolder
+                    stopOtherPlayingSounds(sound.id)
+                    if (!focus.request()) return@loadFolder
+
+                    pausedByFocusLoss.remove(sound.id)
+                    player.play()
+                    setStatus(sound.id, PlaybackStatus.PLAYING)
+                    animateFade(
+                        id = sound.id,
+                        target = 1f,
+                        durationMs = sound.fadeInMs,
+                        showFeedback = true,
+                    )
+                }
+                return
             }
 
-        if (!focus.request()) return
-        stopOtherPlayingSounds(sound.id)
-        if (!focus.request()) return
-        pausedByFocusLoss.remove(sound.id)
-        player.play()
-        setStatus(sound.id, PlaybackStatus.PLAYING)
-        animateFade(
-            id = sound.id,
-            target = 1f,
-            durationMs = sound.fadeInMs,
-            showFeedback = true,
-        )
-        startPlaybackFadeMonitor(sound, player)
-    }
+            // A player that hit an error stays in that state and ignores play(),
+            // so retrying a restored file needs a fresh one.
+
+            if (_statuses.value[sound.id] == PlaybackStatus.UNAVAILABLE) {
+                players.remove(sound.id)?.release()
+            }
+            val player = players.getOrPut(sound.id) { buildPlayer(sound) }
+            playerSounds[sound.id] = sound
+            gains[sound.id] = sound.gain
+            cancelFade(sound.id)
+            fadeFactors[sound.id] = 0f
+            updateVolume(sound.id)
+
+            player.repeatMode =
+                when {
+                    !sound.loop -> Player.REPEAT_MODE_OFF
+                    sound.type == SoundType.FOLDER &&
+                        sound.playbackOrder == PlaybackOrder.SHUFFLE ->
+                        Player.REPEAT_MODE_OFF
+                    sound.type == SoundType.FOLDER -> Player.REPEAT_MODE_ALL
+                    else -> Player.REPEAT_MODE_ONE
+                }
+
+            if (!focus.request()) return
+            stopOtherPlayingSounds(sound.id)
+            if (!focus.request()) return
+            pausedByFocusLoss.remove(sound.id)
+            player.play()
+            setStatus(sound.id, PlaybackStatus.PLAYING)
+            animateFade(
+                id = sound.id,
+                target = 1f,
+                durationMs = sound.fadeInMs,
+                showFeedback = true,
+            )
+            startPlaybackFadeMonitor(sound, player)
+        }
 
     /** Start from the beginning even if this sound is currently playing or paused. */
-    fun restart(sound: Sound) {
-        if (sound.type == SoundType.FOLDER && players[sound.id] == null) {
-            play(sound)
-            return
-        }
-
-        if (_statuses.value[sound.id] == PlaybackStatus.UNAVAILABLE) {
-            players.remove(sound.id)?.release()
-        }
-        val player = players.getOrPut(sound.id) { buildPlayer(sound) }
-        playerSounds[sound.id] = sound
-        gains[sound.id] = sound.gain
-        cancelSegmentFade(sound.id)
-        cancelFade(sound.id)
-        fadeFactors[sound.id] = 0f
-        updateVolume(sound.id)
-        player.repeatMode =
-            when {
-                !sound.loop -> Player.REPEAT_MODE_OFF
-                sound.type == SoundType.FOLDER &&
-                    sound.playbackOrder == PlaybackOrder.SHUFFLE ->
-                    Player.REPEAT_MODE_OFF
-                sound.type == SoundType.FOLDER -> Player.REPEAT_MODE_ALL
-                else -> Player.REPEAT_MODE_ONE
+    fun restart(sound: Sound): Unit =
+        withPlaybackTransition {
+            if (sound.type == SoundType.FOLDER && players[sound.id] == null) {
+                play(sound)
+                return
             }
-        if (!focus.request()) return
-        stopOtherPlayingSounds(sound.id)
-        if (!focus.request()) return
-        pausedByFocusLoss.remove(sound.id)
-        if (sound.type == SoundType.FOLDER) {
-            player.seekToDefaultPosition(0)
-        } else {
-            player.seekTo(0L)
+
+            if (_statuses.value[sound.id] == PlaybackStatus.UNAVAILABLE) {
+                players.remove(sound.id)?.release()
+            }
+            val player = players.getOrPut(sound.id) { buildPlayer(sound) }
+            playerSounds[sound.id] = sound
+            gains[sound.id] = sound.gain
+            cancelSegmentFade(sound.id)
+            cancelFade(sound.id)
+            fadeFactors[sound.id] = 0f
+            updateVolume(sound.id)
+            player.repeatMode =
+                when {
+                    !sound.loop -> Player.REPEAT_MODE_OFF
+                    sound.type == SoundType.FOLDER &&
+                        sound.playbackOrder == PlaybackOrder.SHUFFLE ->
+                        Player.REPEAT_MODE_OFF
+                    sound.type == SoundType.FOLDER -> Player.REPEAT_MODE_ALL
+                    else -> Player.REPEAT_MODE_ONE
+                }
+            if (!focus.request()) return
+            stopOtherPlayingSounds(sound.id)
+            if (!focus.request()) return
+            pausedByFocusLoss.remove(sound.id)
+            if (sound.type == SoundType.FOLDER) {
+                player.seekToDefaultPosition(0)
+            } else {
+                player.seekTo(0L)
+            }
+            player.play()
+            setStatus(sound.id, PlaybackStatus.PLAYING)
+            animateFade(
+                id = sound.id,
+                target = 1f,
+                durationMs = sound.fadeInMs,
+                showFeedback = true,
+            )
+            startPlaybackFadeMonitor(sound, player)
         }
-        player.play()
-        setStatus(sound.id, PlaybackStatus.PLAYING)
-        animateFade(
-            id = sound.id,
-            target = 1f,
-            durationMs = sound.fadeInMs,
-            showFeedback = true,
-        )
-        startPlaybackFadeMonitor(sound, player)
-    }
 
     /** Apply a changed loop setting without restarting a running player. */
     fun setLoop(
@@ -405,14 +452,15 @@ class SoundboardEngine(
             }
     }
 
-    private fun pauseNow(id: String) {
-        cancelSegmentFade(id)
-        cancelFade(id)
-        players[id]?.pause()
-        pausedByFocusLoss.remove(id)
-        if (_statuses.value[id] != PlaybackStatus.UNAVAILABLE) setStatus(id, PlaybackStatus.PAUSED)
-        abandonFocusIfSilent()
-    }
+    private fun pauseNow(id: String): Unit =
+        withPlaybackTransition {
+            cancelSegmentFade(id)
+            cancelFade(id)
+            players[id]?.pause()
+            pausedByFocusLoss.remove(id)
+            if (_statuses.value[id] != PlaybackStatus.UNAVAILABLE) setStatus(id, PlaybackStatus.PAUSED)
+            abandonFocusIfSilent()
+        }
 
     fun pause(sound: Sound) {
         if (_statuses.value[sound.id] != PlaybackStatus.PLAYING) return
@@ -453,64 +501,84 @@ class SoundboardEngine(
         updateVolume(id)
     }
 
-    /** Pauses every sound. Backs the notification's "Stop all" action. */
-    fun pauseAll() {
-        _statuses.value
-            .filterValues { it == PlaybackStatus.PLAYING }
-            .keys
-            .toList()
-            .forEach(::pauseNow)
-    }
+    /** Immediately pauses all currently playing sounds without releasing their players. */
+    fun pauseAll(): Unit =
+        withPlaybackTransition {
+            _statuses.value
+                .filterValues { it == PlaybackStatus.PLAYING }
+                .keys
+                .toList()
+                .forEach(::pauseNow)
+        }
 
     /** Releases one sound's player — call when it is removed from the board. */
-    fun release(id: String) {
-        folderLoadJobs.remove(id)?.cancel()
-        cancelFade(id)
-        cancelSegmentFade(id)
-        fadeFactors.remove(id)
-        players.remove(id)?.release()
-        playerSounds.remove(id)
-        folderAudioFiles.remove(id)
-        folderPlaybackOrders.remove(id)
-        soundTypes.remove(id)
-        gains.remove(id)
-        pausedByFocusLoss.remove(id)
-        _statuses.value -= id
-        abandonFocusIfSilent()
-    }
+    fun release(id: String): Unit =
+        withPlaybackTransition {
+            folderLoadJobs.remove(id)?.cancel()
+            cancelFade(id)
+            cancelSegmentFade(id)
+            fadeFactors.remove(id)
+            players.remove(id)?.release()
+            playerSounds.remove(id)
+            folderAudioFiles.remove(id)
+            folderPlaybackOrders.remove(id)
+            soundTypes.remove(id)
+            gains.remove(id)
+            pausedByFocusLoss.remove(id)
+            _statuses.value -= id
+            abandonFocusIfSilent()
+        }
+
+    /**
+     * Immediately stops all playback and releases all playback resources.
+     *
+     * Cancels pending folder loads, fades and automatic playback resumption.
+     * Unlike [releaseAll], this method keeps the engine reusable for subsequent
+     * playback within the same application process.
+     *
+     * Persisted sounds, boards and settings remain unchanged.
+     */
+    fun stopAllImmediately(): Unit =
+        withPlaybackTransition {
+            folderLoadJobs.values.toList().forEach { it.cancel() }
+            folderLoadJobs.clear()
+
+            fadeJobs.values.toList().forEach { it.cancel() }
+            fadeJobs.clear()
+            fadeFactors.clear()
+            fadingOut.clear()
+            fadeStateTracker.clearAll()
+
+            segmentFadeJobs.values.toList().forEach { it.cancel() }
+            segmentFadeJobs.clear()
+            segmentFadeFactors.clear()
+
+            pausedByFocusLoss.clear()
+
+            players.values.forEach(ExoPlayer::release)
+            players.clear()
+            playerSounds.clear()
+            soundTypes.clear()
+            folderAudioFiles.clear()
+            folderPlaybackOrders.clear()
+            gains.clear()
+
+            duckFactor = 1f
+            _statuses.value = emptyMap()
+            focus.abandon()
+        }
 
     /**
      * Permanently shuts down the engine and releases all resources.
      *
-     * Currently unused by design: SoundboardEngine is owned by the Application
-     * and must survive Activity recreation and navigation.
-     *
-     * Normal cleanup releases individual players via release(id).
-     * Keep this method for a potential explicit application shutdown or
-     * future lifecycle changes. Do not call it during Activity disposal.
+     * The Application-owned engine cannot be reused after this call.
+     * Use [stopAllImmediately] for normal playback cleanup, task removal
+     * or explicit application exit.
      */
     @Suppress("unused")
     fun releaseAll() {
-        folderLoadJobs.values.toList().forEach { it.cancel() }
-        folderLoadJobs.clear()
-
-        fadeJobs.values.toList().forEach { it.cancel() }
-        fadeJobs.clear()
-        fadeFactors.clear()
-        fadingOut.clear()
-        fadeStateTracker.clearAll()
-        segmentFadeJobs.values.toList().forEach { it.cancel() }
-        segmentFadeJobs.clear()
-        segmentFadeFactors.clear()
+        stopAllImmediately()
         fadeScope.cancel()
-        players.values.forEach(ExoPlayer::release)
-        players.clear()
-        playerSounds.clear()
-        soundTypes.clear()
-        gains.clear()
-        pausedByFocusLoss.clear()
-        _statuses.value = emptyMap()
-        focus.abandon()
     }
 
     @OptIn(UnstableApi::class)
@@ -521,7 +589,7 @@ class SoundboardEngine(
         if (folderLoadJobs[sound.id]?.isActive == true) return
 
         val job =
-            fadeScope.launch {
+            fadeScope.launch(start = CoroutineStart.LAZY) {
                 try {
                     val files =
                         withContext(Dispatchers.IO) {
@@ -567,7 +635,7 @@ class SoundboardEngine(
                     )
 
                     player.prepare()
-                    onReady(player)
+                    withPlaybackTransition { onReady(player) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -578,20 +646,26 @@ class SoundboardEngine(
                     soundTypes.remove(sound.id)
                     setStatus(sound.id, PlaybackStatus.UNAVAILABLE)
                 } finally {
-                    if (folderLoadJobs[sound.id] ===
-                        kotlinx.coroutines.currentCoroutineContext()[Job]
-                    ) {
-                        folderLoadJobs.remove(sound.id)
+                    withPlaybackTransition {
+                        if (folderLoadJobs[sound.id] ===
+                            kotlinx.coroutines.currentCoroutineContext()[Job]
+                        ) {
+                            folderLoadJobs.remove(sound.id)
 
-                        // Clear loading feedback only for this load attempt.
-                        if (_statuses.value[sound.id] != PlaybackStatus.PLAYING) {
-                            fadeStateTracker.clear(sound.id)
+                            // Clear loading feedback only for this load attempt.
+                            if (_statuses.value[sound.id] != PlaybackStatus.PLAYING) {
+                                fadeStateTracker.clear(sound.id)
+                            }
                         }
                     }
                 }
             }
 
         folderLoadJobs[sound.id] = job
+        if (!job.start()) {
+            folderLoadJobs.remove(sound.id)
+            fadeStateTracker.clear(sound.id)
+        }
     }
 
     @OptIn(UnstableApi::class)
@@ -664,39 +738,42 @@ class SoundboardEngine(
                             }
                         }
 
-                        override fun onPlaybackStateChanged(playbackState: Int) {
-                            if (playbackState == Player.STATE_ENDED &&
-                                _statuses.value[sound.id] != PlaybackStatus.UNAVAILABLE
-                            ) {
-                                // One-shot reached its end: reset so the next tap starts at zero.
-                                cancelFade(sound.id)
-                                cancelSegmentFade(sound.id)
-                                fadeFactors.remove(sound.id)
-                                pause()
-                                if (sound.type == SoundType.FOLDER) {
-                                    if (sound.playbackOrder == PlaybackOrder.SHUFFLE && !sound.loop) {
-                                        folderAudioFiles[sound.id]?.let { files ->
-                                            setMediaItems(createShufflePass(files, null))
-                                            prepare()
+                        override fun onPlaybackStateChanged(playbackState: Int): Unit =
+                            withPlaybackTransition {
+                                if (playbackState == Player.STATE_ENDED &&
+                                    _statuses.value[sound.id] != PlaybackStatus.UNAVAILABLE
+                                ) {
+                                    // One-shot reached its end: reset so the next tap starts at zero.
+                                    cancelFade(sound.id)
+                                    cancelSegmentFade(sound.id)
+                                    fadeFactors.remove(sound.id)
+                                    pause()
+                                    if (sound.type == SoundType.FOLDER) {
+                                        if (sound.playbackOrder == PlaybackOrder.SHUFFLE && !sound.loop) {
+                                            folderAudioFiles[sound.id]?.let { files ->
+                                                setMediaItems(createShufflePass(files, null))
+                                                prepare()
+                                            }
+                                        } else {
+                                            seekToDefaultPosition(0)
                                         }
                                     } else {
-                                        seekToDefaultPosition(0)
+                                        seekTo(0L)
                                     }
-                                } else {
-                                    seekTo(0L)
+                                    pausedByFocusLoss.remove(sound.id)
+                                    setStatus(sound.id, PlaybackStatus.IDLE)
+                                    abandonFocusIfSilent()
                                 }
+                            }
+
+                        override fun onPlayerError(error: PlaybackException): Unit =
+                            withPlaybackTransition {
+                                cancelFade(sound.id)
+                                cancelSegmentFade(sound.id)
                                 pausedByFocusLoss.remove(sound.id)
-                                setStatus(sound.id, PlaybackStatus.IDLE)
+                                setStatus(sound.id, PlaybackStatus.UNAVAILABLE)
                                 abandonFocusIfSilent()
                             }
-                        }
-
-                        override fun onPlayerError(error: PlaybackException) {
-                            cancelFade(sound.id)
-                            cancelSegmentFade(sound.id)
-                            setStatus(sound.id, PlaybackStatus.UNAVAILABLE)
-                            abandonFocusIfSilent()
-                        }
                     },
                 )
                 prepare()
@@ -711,54 +788,58 @@ class SoundboardEngine(
     }
 
     private fun abandonFocusIfSilent() {
-        if (!isAnythingPlaying) focus.abandon()
-    }
-
-    private fun onFocusChanged(change: Int) {
-        when (change) {
-            AudioManager.AUDIOFOCUS_LOSS -> {
-                pausedByFocusLoss.clear()
-                pauseAll()
-            }
-
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                // Remember what was playing so AUDIOFOCUS_GAIN can restore exactly that.
-                _statuses.value
-                    .filterValues { it == PlaybackStatus.PLAYING }
-                    .keys
-                    .forEach { id ->
-                        pausedByFocusLoss += id
-                        cancelFade(id)
-                        cancelSegmentFade(id)
-                        players[id]?.pause()
-                        setStatus(id, PlaybackStatus.PAUSED)
-                    }
-            }
-
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> applyDuck(DUCK_FACTOR)
-
-            AudioManager.AUDIOFOCUS_GAIN -> {
-                applyDuck(1f)
-                pausedByFocusLoss.toList().forEach { id ->
-                    fadeFactors[id] = 1f
-                    updateVolume(id)
-
-                    val player = players[id]
-                    val sound = playerSounds[id]
-
-                    if (player != null && sound != null) {
-                        player.play()
-                        setStatus(id, PlaybackStatus.PLAYING)
-
-                        if (sound.type == SoundType.FILE) {
-                            startPlaybackFadeMonitor(sound, player)
-                        }
-                    }
-                }
-                pausedByFocusLoss.clear()
-            }
+        if (!isAnythingPlaying && pausedByFocusLoss.isEmpty()) {
+            focus.abandon()
         }
     }
+
+    private fun onFocusChanged(change: Int): Unit =
+        withPlaybackTransition {
+            when (change) {
+                AudioManager.AUDIOFOCUS_LOSS -> {
+                    pausedByFocusLoss.clear()
+                    pauseAll()
+                    focus.abandon()
+                }
+
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                    // Remember what was playing so AUDIOFOCUS_GAIN can restore exactly that.
+                    _statuses.value
+                        .filterValues { it == PlaybackStatus.PLAYING }
+                        .keys
+                        .forEach { id ->
+                            pausedByFocusLoss += id
+                            cancelFade(id)
+                            cancelSegmentFade(id)
+                            players[id]?.pause()
+                            setStatus(id, PlaybackStatus.PAUSED)
+                        }
+                }
+
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> applyDuck(DUCK_FACTOR)
+
+                AudioManager.AUDIOFOCUS_GAIN -> {
+                    applyDuck(1f)
+                    pausedByFocusLoss.toList().forEach { id ->
+                        fadeFactors[id] = 1f
+                        updateVolume(id)
+
+                        val player = players[id]
+                        val sound = playerSounds[id]
+
+                        if (player != null && sound != null) {
+                            player.play()
+                            setStatus(id, PlaybackStatus.PLAYING)
+
+                            if (sound.type == SoundType.FILE) {
+                                startPlaybackFadeMonitor(sound, player)
+                            }
+                        }
+                    }
+                    pausedByFocusLoss.clear()
+                }
+            }
+        }
 
     private fun createShufflePass(
         files: List<FolderAudioResolver.AudioFile>,

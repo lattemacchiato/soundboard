@@ -14,6 +14,7 @@
     <string name="nav_soundboard">Soundboard</string>
     <string name="nav_about">Über die App</string>
     <string name="nav_licenses">Lizenzen</string>
+    <string name="nav_exit">Beenden</string>
     <string name="nav_back">Zurück</string>
 
     <!-- Common actions -->
@@ -86,7 +87,10 @@
 
     <!-- Playback notification -->
     <string name="playback_channel_name">Wiedergabe</string>
-    <string name="playback_channel_description">Wird während der Wiedergabe in Schleife angezeigt, damit Sounds im Hintergrund weiterlaufen können.</string>
+    <string name="playback_channel_description">Wird während der Wiedergabe angezeigt, damit Sounds im Hintergrund weiterlaufen können.</string>
+    <string name="playback_notification_loading">Sounds werden geladen…</string>
+    <string name="playback_notification_pending_resume">Wiedergabe vorübergehend pausiert</string>
+    <string name="playback_notification_inactive">Keine aktive Wiedergabe</string>
     <plurals name="sounds_playing">
         <item quantity="one">%d Sound wird abgespielt</item>
         <item quantity="other">%d Sounds werden abgespielt</item>
@@ -129,7 +133,7 @@
     <string name="board_delete_title">Board löschen?</string>
     <string name="board_delete_message">Das Board und seine Soundeinträge werden entfernt. Audiodateien werden nicht gelöscht.</string>
     <string name="exit_title">Soundboard beenden?</string>
-    <string name="exit_message">Mindestens ein Sound wird abgespielt oder ist pausiert. Beim Beenden wird die gesamte Wiedergabe gestoppt.</string>
+    <string name="exit_message">Sounds werden abgespielt, sind pausiert oder werden noch geladen. Beim Beenden wird die gesamte Wiedergabe gestoppt.</string>
     <string name="exit_stop_all">Beenden und alle stoppen</string>
     <plurals name="boards_total">
         <item quantity="one">%d Board insgesamt</item>
