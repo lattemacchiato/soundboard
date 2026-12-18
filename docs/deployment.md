@@ -6,7 +6,16 @@ See [github-workflows.md](github-workflows.md) and [secrets.md](secrets.md).
 
 ## Rollout status
 
-The new automation is implemented but has not completed production validation. Complete local and CI validation, provision `RELEASE_PLEASE_TOKEN`, integrate the workflows into `main`, and activate the planned Actions security settings. Validate the complete procedure during the next legitimate release; do not create artificial releases. Until integration into `main`, the previous manual procedure remains in effect.
+The automated release procedure was integrated into `develop` and `main`
+on 2026-12-16. Local regression tests, GitHub CI validation, release PAT
+provisioning and activation of the repository-wide Actions security
+settings are complete.
+
+The procedure documented below is now the standard release procedure.
+
+Production end-to-end validation remains pending and must be completed
+during the next legitimate release. Do not create artificial releases
+solely to test the automation.
 
 ## Release policy
 

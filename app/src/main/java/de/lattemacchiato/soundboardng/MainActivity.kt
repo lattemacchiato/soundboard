@@ -70,6 +70,15 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onDestroy() {
+        // Best-effort cleanup when the Activity is explicitly finished.
+        // Keep playback intact during configuration changes.
+        if (isFinishing) {
+            (application as SoundboardApp).engine.stopAllImmediately()
+        }
+        super.onDestroy()
+    }
 }
 
 /**

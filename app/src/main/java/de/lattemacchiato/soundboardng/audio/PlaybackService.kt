@@ -19,24 +19,24 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Keeps the process alive while sounds are looping, and shows the one
- * notification Android requires in exchange.
+ * Keeps the process alive while playback is active or may resume automatically,
+ * and displays the required foreground notification.
  *
- * This service does **not** own the players — [SoundboardEngine] does, from the
- * Application. The service only mirrors engine state into a notification and
- * stops itself once nothing is audible, which keeps the tap-to-play path free
- * of any service binding. See `DECISIONS.md` → "Engine In Application, Service
- * For Lifetime Only".
+ * Player ownership remains with the Application-owned [SoundboardEngine].
+ * The service observes playback activity without binding and stops itself
+ * when no foreground service is required.
+ *
+ * Removing the application task explicitly stops all playback.
  */
 class PlaybackService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val engine by lazy { (application as SoundboardApp).engine }
 
     private var monitoringStarted = false
+    private var latestStartId = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -50,14 +50,15 @@ class PlaybackService : Service() {
         flags: Int,
         startId: Int,
     ): Int {
+        latestStartId = startId
+
         // First fulfill Android's foreground-service requirement.
-        val playingCount =
-            engine.statuses.value.count { it.value == PlaybackStatus.PLAYING }
+        val activity = engine.playbackActivity.value
 
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            buildNotification(playingCount),
+            buildNotification(activity),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             } else {
@@ -70,27 +71,50 @@ class PlaybackService : Service() {
             monitoringStarted = true
 
             scope.launch {
-                engine.statuses
-                    .map { statuses ->
-                        statuses.count { it.value == PlaybackStatus.PLAYING }
-                    }.collect { count ->
-                        if (count == 0) {
-                            stopSelf()
-                        } else {
-                            notificationManager.notify(
-                                NOTIFICATION_ID,
-                                buildNotification(count),
-                            )
-                        }
+                engine.playbackActivity.collect { activity ->
+                    if (!activity.requiresPlaybackService) {
+                        stopServiceIfInactive()
+                    } else {
+                        notificationManager.notify(
+                            NOTIFICATION_ID,
+                            buildNotification(activity),
+                        )
                     }
+                }
             }
         }
 
         if (intent?.action == ACTION_STOP_ALL) {
-            engine.pauseAll()
+            stopPlaybackAndService()
+        } else {
+            stopServiceIfInactive()
         }
 
         return START_NOT_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        engine.stopAllImmediately()
+        // Android may allocate a start ID for task removal without
+        // delivering it through onStartCommand. Explicit task removal
+        // therefore stops the service independently of the start ID.
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
+    private fun stopPlaybackAndService() {
+        engine.stopAllImmediately()
+        stopServiceIfInactive()
+    }
+
+    private fun stopServiceIfInactive() {
+        if (engine.playbackActivity.value.requiresPlaybackService) return
+
+        // Do not stop a service with a newer pending start request.
+        if (stopSelfResult(latestStartId)) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        }
     }
 
     override fun onDestroy() {
@@ -115,7 +139,7 @@ class PlaybackService : Service() {
         notificationManager.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(playingCount: Int): Notification {
+    private fun buildNotification(activity: PlaybackActivityState): Notification {
         val openApp =
             PendingIntent.getActivity(
                 this,
@@ -135,7 +159,7 @@ class PlaybackService : Service() {
             .Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_playing)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(resources.getQuantityString(R.plurals.sounds_playing, playingCount, playingCount))
+            .setContentText(notificationText(activity))
             .setContentIntent(openApp)
             .addAction(0, getString(R.string.stop_all), stopAll)
             .setOngoing(true)
@@ -145,16 +169,32 @@ class PlaybackService : Service() {
             .build()
     }
 
+    private fun notificationText(activity: PlaybackActivityState): String =
+        when {
+            activity.playingCount > 0 ->
+                resources.getQuantityString(
+                    R.plurals.sounds_playing,
+                    activity.playingCount,
+                    activity.playingCount,
+                )
+            activity.loadingCount > 0 ->
+                getString(R.string.playback_notification_loading)
+            activity.pendingResumeCount > 0 ->
+                getString(R.string.playback_notification_pending_resume)
+            else ->
+                getString(R.string.playback_notification_inactive)
+        }
+
     companion object {
         private const val CHANNEL_ID = "playback"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP_ALL = "dev.co508.soundboard.STOP_ALL"
 
         /**
-         * Ensures the service is running while something is playing.
+         * Ensures the service is running when playback is requested.
          *
-         * Safe to call on every play tap; the service stops itself when the
-         * engine goes silent.
+         * Safe to call repeatedly. The service stops itself when the engine
+         * no longer requires foreground execution.
          */
         fun start(context: Context) {
             context.startForegroundService(Intent(context, PlaybackService::class.java))

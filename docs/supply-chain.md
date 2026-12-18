@@ -114,8 +114,8 @@ procedure. See [github-workflows.md](github-workflows.md).
 
 ### Repository-Wide Actions Settings
 
-The following settings are planned for activation after the updated
-workflows have been integrated into `main`:
+The following settings were activated on 2026-12-16 after the updated
+workflows had been integrated into `main`:
 
 - Require full commit SHA pinning for external actions.
 - Set default `GITHUB_TOKEN` permissions to read-only.
@@ -124,11 +124,14 @@ workflows have been integrated into `main`:
 The existing allowed-actions policy, fork approval policy and
 branch protection remain unchanged.
 
-These settings must not be activated prematurely while the previous
-release workflow still depends on `GITHUB_TOKEN` write access.
+GitHub CI and Release Please workflow execution were successfully
+validated after activation of these settings.
 
-The release automation requires successful production validation
-during the next legitimate release.
+Production end-to-end validation of the release automation remains
+pending until the next legitimate release.
+
+Do not weaken these security settings to work around release
+automation failures.
 
 ## Security Workflows
 

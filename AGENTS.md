@@ -39,9 +39,10 @@
 - `fastlane/metadata/android/`: canonical store listing metadata, release
   notes, graphics and screenshots. English (`en-US`) and German (`de-DE`)
   listings are maintained here.
-- `fdroid/`: inputs for the self-hosted F-Droid repo, and the f-droid.org
-  submission metadata. Two different files for two different systems — the
-  header comment in each says which.
+- `fdroid/`: configuration and metadata for optional self-hosted F-Droid
+  publication, plus f-droid.org submission metadata. Historical files
+  inherited from the upstream project may require adaptation before use.
+  See `docs/deployment.md` for the current distribution procedure.
 - `version.txt`, `CHANGELOG.md`, `.release-please-manifest.json`:
   release metadata managed by Release Please.
 - `release-please-config.json`: maintained Release Please configuration.
@@ -55,7 +56,8 @@ Four layers, each with one job:
   `SoundLibrarySerializer`, `SoundRepository` (DataStore + SAF permissions).
 - `audio/` — `SoundboardEngine` (one ExoPlayer per sound, the mixer),
   `AudioFocusHolder` (one focus request for the whole app), `PlaybackService`
-  (foreground lifetime + notification), `PlaybackStatus`.
+  (foreground lifetime + notification), `PlaybackStatus`,
+  `PlaybackActivityState` (derived foreground-service requirements).
 - `ui/` — `SoundboardViewModel`, `SoundboardScreen`, `components/SoundRow`,
   `components/ReorderableSoundList` (rearrange mode's drag-to-reorder list —
   a separate row from `SoundRow`, not a shared one; see `DECISIONS.md`),
@@ -76,12 +78,38 @@ change. Read `DECISIONS.md` before working in `audio/`.
   built with `handleAudioFocus = false`. Don't let individual players manage
   focus — N players requesting focus fight each other.
 - **The engine lives in `SoundboardApp`, not in `PlaybackService`.** The
-  service mirrors engine state into a notification and nothing more. Don't
-  move player ownership into it or add a binder.
+  service observes `PlaybackActivityState`, manages its own foreground
+  lifetime and notification, and requests engine cleanup on task removal
+  or the notification's Stop All action. Don't move player ownership into
+  it or add a binder.
+- **Publish playback activity after complete synchronous transitions.**
+  Use `withPlaybackTransition` for mutations affecting playing sounds,
+  pending folder loads or automatic resumption after audio focus loss.
+  Never hold a transition open across a suspension point.
+- **Use `stopAllImmediately()` for reusable playback cleanup.** It cancels
+  pending playback work, releases players and audio focus, and preserves
+  persisted configuration. `releaseAll()` additionally cancels the engine's
+  coroutine scope and permanently disables the Application-owned engine.
+- **Do not stop playback on ordinary Activity backgrounding or recreation.**
+  Explicit exit and task removal stop playback. Activity destruction with
+  `isFinishing` provides supplementary best-effort cleanup.
+- **The service manages its own termination.** Do not call `stopService()`
+  from the UI. Pending foreground-service starts must be allowed to
+  complete foreground promotion before regular state-driven termination.
+  Use `stopSelfResult(latestStartId)` for regular termination.
+- **Task removal is an explicit exception to start-ID-based termination.**
+  In `onTaskRemoved()`, perform engine cleanup, remove the foreground
+  notification and call `stopSelf()` without a start ID. Android may
+  allocate an internal start ID without delivering it to
+  `onStartCommand()`. Do not unify this path with regular state-driven
+  termination; see `DECISIONS.md` for the rationale.
 - **Don't reach for `MediaSessionService`.** A `MediaSession` is 1:1 with a
   single `Player`; this app mixes N.
-- **Never copy a picked file into app storage.** The app references user files
-  by persisted SAF URI on purpose.
+- **Do not copy files into app storage when adding sounds normally.**
+  The app references user files by persisted SAF URI on purpose.
+  Explicit ZIP import and restore are exceptions: audio files may be
+  extracted into internal app storage or a user-selected destination
+  folder, according to the user's import choice.
 
 ## Editing Rules
 
