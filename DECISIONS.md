@@ -243,10 +243,61 @@ moved, renamed, deleted, or its grant revoked. That is surfaced honestly as a
 `PlaybackStatus.UNAVAILABLE` row the user can see and delete, rather than hidden
 behind a silent failure.
 
-**The board is excluded from backup** (`res/xml/backup_rules.xml`,
-`data_extraction_rules.xml`) for the same reason: URI grants are scoped to this
-install on this device, so a restored board would be entirely broken rows.
-Restoring to an empty board is the more honest outcome.
+## Disable Android System Backup
+
+Soundboard NG deliberately disables automatic Android system backup and
+uses explicit, user-controlled offline export and import instead.
+
+The original implementation excluded only the DataStore directory from
+Android backup because restored audio URI references might no longer
+have valid persisted access grants on the destination installation.
+
+As the application evolved, this partial exclusion became insufficient.
+SharedPreferences, internally imported audio files and the local
+configuration recovery file remained eligible for system backup.
+Restoring such a subset could produce inconsistent application state:
+
+- A restored editing lock without the corresponding soundboards.
+- A restored notification permission explanation flag without the
+  corresponding runtime permission.
+- Internally imported audio files without their board configuration.
+- A recovery file containing inaccessible audio references.
+
+Automatic backup of audio files also introduces unnecessary storage
+and privacy concerns and may exceed Android cloud backup quotas.
+
+The application therefore uses defense in depth:
+
+- `AndroidManifest.xml` sets `android:allowBackup="false"`.
+- `res/xml/backup_rules.xml` excludes all nine supported storage
+  domains for Android 11 and lower.
+- `res/xml/data_extraction_rules.xml` excludes all nine supported
+  storage domains for both cloud backup and device-to-device transfer
+  on Android 12 and higher.
+
+The explicit exclusions supplement the manifest setting because
+`allowBackup=false` alone may not disable device-to-device transfer
+on every Android implementation.
+
+This policy applies to all application data, including future
+settings and installation-specific state. Normal application updates
+continue to preserve existing local data. No storage migration or
+automatic deletion of existing application data is introduced.
+
+Explicit ZIP and JSON export and import, persisted SAF access and
+local configuration recovery remain unchanged. ZIP export is the
+intended mechanism for portable soundboard backups including audio.
+
+A fresh installation should start with the application's default
+configuration rather than automatically restored application data.
+
+The scope is limited to the documented Android backup and transfer
+mechanisms. Proprietary manufacturer transfer tools are not supported
+or specifically accommodated. Previously created system backups are
+not guaranteed to be deleted by this policy change.
+
+Reference:
+https://developer.android.com/identity/data/autobackup
 
 ## Notification: Summary Plus "Stop All"
 

@@ -62,6 +62,7 @@ Nur beabsichtigte Dateien explizit stagen, Commit prüfen und Branch pushen. Am 
 - Boardwechsel stoppt alle laufenden Sounds; persistenter Lock-Modus schützt die Bedienung.
 - Offline-Importe, persistente SAF-Zugriffe, interne oder lokale externe Audioablage; keine Cloud-Abhängigkeit.
 - Vollständige und selektive ZIP-Backups; bestehende Backup-Formate berücksichtigen.
+- Android-Systembackup und regulärer Android-Gerätetransfer für App-Daten deaktiviert; ausschließlich explizite Offline-Exporte und -Importe als vorgesehener Sicherungsweg. Reguläre App-Updates erhalten lokale Daten.
 - Deutsch und Englisch; bei Änderungen aktuelle Implementierung und Ressourcen prüfen.
 - Neue Installationen: Loop und gleichzeitige Wiedergabe standardmäßig aus; bestehende Einstellungen erhalten.
 

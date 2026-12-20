@@ -111,6 +111,42 @@ change. Read `DECISIONS.md` before working in `audio/`.
   extracted into internal app storage or a user-selected destination
   folder, according to the user's import choice.
 
+## Storage and Backup Rules
+
+- **Keep Android system backup disabled.** Soundboard NG uses explicit,
+  user-controlled offline ZIP and JSON export and import instead.
+- Keep `android:allowBackup="false"` in the application manifest and
+  retain complete storage-domain exclusions in `backup_rules.xml`
+  and `data_extraction_rules.xml` as defense in depth.
+- Do not selectively re-enable Android cloud backup or device-to-device
+  transfer for settings, audio files, recovery files or other app data.
+- Preserve local application data across normal app updates.
+  Disabling system backup must not introduce data deletion or migration.
+- Keep explicit ZIP and JSON export and import, local configuration
+  recovery and persisted SAF access independent of Android system backup.
+- Treat installation-specific state, including future update
+  acknowledgements, as local state that must not be restored through
+  Android system backup.
+- Do not add workarounds for proprietary manufacturer transfer tools.
+  See `DECISIONS.md` for the backup policy and its limitations.
+
+## Text Encoding and Line Endings
+
+- Use UTF-8 without BOM and LF line endings for text files by default.
+- Respect `.gitattributes` and `.editorconfig` as the repository-wide
+  encoding and line-ending conventions.
+- Preserve CRLF line endings in `gradlew.bat` and do not modify binary
+  files through text-processing operations.
+- When reading or writing files programmatically, use explicit UTF-8
+  encoding. On Windows, also ensure correct UTF-8 decoding of native
+  command output when using it as file content.
+- Do not change local or global Git configuration to work around
+  repository line-ending rules.
+- Avoid repository-wide renormalization and unrelated formatting
+  changes unless explicitly required and agreed upon.
+- Use `git diff --check` and, when needed, `git ls-files --eol`
+  to verify changes.
+
 ## Editing Rules
 
 - Read target files, callers, and existing tests before editing.
