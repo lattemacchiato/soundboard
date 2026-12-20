@@ -1,5 +1,5 @@
-# Automatically detect text and binary files
-* text=auto
+# Automatically detect text and binary files; use LF by default
+* text=auto eol=lf
 
 # Gradle wrapper scripts
 /gradlew text eol=lf

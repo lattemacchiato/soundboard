@@ -143,6 +143,10 @@ Segment settings are stored with the soundboard and preserved in backups. Existi
 
 ## Backup and restore
 
+Soundboard NG disables automatic Android system backup of application data.
+Normal app updates preserve existing local data. Explicit export and import
+are the intended mechanisms for soundboard backup and transfer.
+
 Soundboard NG provides two complementary ways to export and import soundboards:
 
 - **Boards including audio files & folders:** Portable ZIP backups containing the selected soundboards and their associated audio data.

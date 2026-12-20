@@ -433,9 +433,119 @@ a malformed file to an empty board. Inspect it on a debug build with:
 adb shell run-as de.lattemacchiato.soundboardng.debug cat files/datastore/sound_library.json
 ```
 
-Note the board is deliberately excluded from Android backup — the URIs it
-stores are only valid on the install that took them. See `DECISIONS.md` →
-"Reference Picked Files By URI, Copy Audio Only During Explicit Backup And Restore".
+### Persistent application data
+
+The following paths are relative to the application's private data directory.
+
+| Storage path                               | Content                                  |
+|--------------------------------------------|------------------------------------------|
+| `files/datastore/sound_library.json`       | Soundboards, sounds and global settings  |
+| `shared_prefs/soundboard_settings.xml`     | Persistent editing lock                  |
+| `shared_prefs/notification_permission.xml` | Notification permission explanation flag |
+| `files/backup-audio/`                      | Internally imported audio files          |
+| `files/soundboard-before-import.json`      | Configuration before the last import     |
+
+Persisted SAF URI permissions are managed separately by Android.
+
+### Android system backup policy
+
+Automatic Android system backup is deliberately disabled for all
+application data. The manifest sets `android:allowBackup="false"`,
+and both backup rule files explicitly exclude all nine supported
+storage domains.
+
+- `res/xml/backup_rules.xml`: Android 11 and lower.
+- `res/xml/data_extraction_rules.xml`: Android 12 and higher,
+  covering cloud backup and device-to-device transfer.
+
+Normal application updates and restarts preserve local data.
+Explicit offline ZIP and JSON export and import remain supported.
+Local configuration recovery is independent of system backup.
+
+See `DECISIONS.md` → "Disable Android System Backup" for the
+rationale and platform limitations.
+
+### System backup regression tests
+
+Run these tests when changing the manifest backup policy, backup
+rules or persistent storage architecture.
+
+Use the supported physical test devices covering Android 8.1
+(API 27) and a current Android version.
+
+#### Preparation
+
+- Use the debug application, not the production installation.
+- Record the device, Android version, application version and commit.
+- Create a dedicated test configuration with multiple soundboards,
+  externally referenced audio and internally imported audio.
+- Configure non-default global settings and the editing lock.
+- Create a complete ZIP backup and save it outside the app's private
+  storage. Verify that the archive is accessible before proceeding.
+- Preserve any existing valuable test data separately.
+
+Do not uninstall the application or clear its data until the
+required backups have been verified.
+
+#### Test cases
+
+| ID    | Action                                      | Expected result                                         |
+|-------|---------------------------------------------|---------------------------------------------------------|
+| SB-01 | Inspect merged debug and release manifests. | Backup disabled; both backup rule references retained.  |
+| SB-02 | Inspect both backup rule files.             | All nine domains excluded in each applicable rule set.  |
+| SB-03 | Update an existing installation.            | Boards, settings, lock and audio remain available.      |
+| SB-04 | Inspect installed package flags.            | `ALLOW_BACKUP` is not present in the application flags. |
+| SB-05 | Uninstall and reinstall the application.    | Default configuration; no previous private app data.    |
+| SB-06 | Import the saved ZIP after reinstall.       | Selected boards and associated audio are restored.      |
+| SB-07 | Exercise JSON export and import.            | Configuration transfer works as before.                 |
+| SB-08 | Change settings and lock, then restart.     | Local settings and editing lock remain persistent.      |
+
+For SB-05, also verify that:
+
+- The editing lock is disabled.
+- Looping and simultaneous playback use their fresh-install defaults.
+- Previously imported internal audio and recovery files are absent.
+- On Android 13 and higher, the notification permission explanation
+  follows the current permission state and fresh-install logic.
+
+For SB-06, verify playback of both individual files and folder sounds.
+
+#### Diagnostics
+
+Inspect the installed debug package:
+
+~~~bash
+adb shell dumpsys package de.lattemacchiato.soundboardng.debug
+~~~
+
+Inspect private application storage without modifying it:
+
+~~~bash
+adb shell run-as de.lattemacchiato.soundboardng.debug ls -la files
+adb shell run-as de.lattemacchiato.soundboardng.debug ls -la shared_prefs
+~~~
+
+Use `adb -s SERIAL` when multiple devices are connected.
+
+#### Acceptance and limitations
+
+Record results per device as PASS, FAIL, BLOCKED or NOT RUN.
+
+A successful reinstall without restored data verifies the observed
+fresh-install behavior. It does not independently prove that a
+cloud restore was prevented unless a suitable prior backup and
+restore attempt were established.
+
+Record whether an actual system backup or restore was attempted.
+Do not claim successful cloud-backup or device-transfer testing
+based solely on manifest inspection or a clean reinstall.
+
+Proprietary manufacturer transfer tools are outside the test scope.
+The policy change does not guarantee deletion of historical
+system backups.
+
+Normal update compatibility and explicit offline ZIP and JSON
+export and import must remain functional.
 
 ## Workspace Scratch
 

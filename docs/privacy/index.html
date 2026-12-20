@@ -39,7 +39,7 @@
     <main>
         <section id="de" class="language" lang="de">
             <h2>Datenschutzerklärung</h2>
-            <p>Stand: 23. November 2026</p>
+            <p>Stand: 20. Dezember 2026</p>
 
             <h3>1. Verantwortlicher</h3>
             <p>
@@ -103,26 +103,32 @@
 
             <h3>5. Android-Systembackup</h3>
             <p>
-                Abhängig von Android-Version, Gerätekonfiguration und
-                Backup-Einstellungen können bestimmte lokal gespeicherte
-                App-Daten durch die Backup-Funktionen des Betriebssystems
-                gesichert oder auf ein anderes Gerät übertragen werden.
+                Bis einschließlich Version 1.7.1 ist die
+                Soundboard-Konfiguration vom automatischen
+                Android-Systembackup ausgeschlossen. Andere lokal
+                gespeicherte App-Daten können abhängig von
+                Android-Version, Gerätekonfiguration und
+                Backup-Einstellungen gesichert oder übertragen werden.
             </p>
             <p>
-                Die Soundboard-Konfiguration im AndroidX-DataStore-Verzeichnis
-                ist durch die Backup-Regeln der App vom automatischen
-                Android-Systembackup ausgeschlossen.
+                In nachfolgenden Versionen deaktiviert Soundboard NG
+                das automatische Android-Systembackup für sämtliche
+                App-Daten. Die Backup-Regeln schließen alle
+                App-Speicherbereiche sowohl von regulären Android-Cloud-Backups
+                als auch vom regulären Android-Gerätetransfer aus.
             </p>
             <p>
-                Intern gespeicherte Audiodateien im Verzeichnis
-                <code>backup-audio</code> sowie die lokale
-                Wiederherstellungsdatei sind derzeit nicht ausdrücklich
-                von diesen Systembackups ausgeschlossen.
+                Abweichende Übertragungsmechanismen einzelner
+                Gerätehersteller können durch die App nicht
+                zuverlässig kontrolliert werden.
+                Bereits vorhandene Systembackups werden durch
+                diese Änderung nicht automatisch gelöscht.
             </p>
             <p>
-                Ob und wie Android solche Daten sichert, hängt von den
-                Funktionen und Einstellungen des Betriebssystems und
-                des jeweiligen Backup-Anbieters ab.
+                Reguläre App-Updates erhalten die lokal gespeicherten
+                Daten. Für die gezielte Sicherung und Übertragung
+                von Soundboards stehen die manuellen Import- und
+                Exportfunktionen der App zur Verfügung.
             </p>
 
             <h3>6. Manueller Import und Export</h3>
@@ -175,7 +181,7 @@
 
         <section id="en" class="language" lang="en">
             <h2>Privacy Policy</h2>
-            <p>Last updated: November 23, 2026</p>
+            <p>Last updated: December 20, 2026</p>
 
             <h3>1. Data Controller</h3>
             <p>
@@ -236,25 +242,29 @@
 
             <h3>5. Android System Backups</h3>
             <p>
-                Depending on the Android version, device configuration,
-                and backup settings, certain locally stored app files
-                may be included in operating-system backups or device transfers.
+                Up to and including version 1.7.1, the soundboard
+                configuration is excluded from automatic Android
+                system backups. Other locally stored app data may
+                be backed up or transferred depending on the Android
+                version, device configuration, and backup settings.
             </p>
             <p>
-                The soundboard configuration stored in the AndroidX DataStore
-                directory is excluded from automatic Android system backups
-                by the app's backup rules.
+                In subsequent versions, Soundboard NG disables
+                automatic Android system backups for all app data.
+                The backup rules exclude all app storage domains
+                from standard Android cloud backups and standard
+                Android device-to-device transfers.
             </p>
             <p>
-                Internally stored audio files in the
-                <code>backup-audio</code> directory and the local recovery
-                file are currently not explicitly excluded from
-                Android system backups.
+                Alternative transfer mechanisms provided by individual
+                device manufacturers cannot be reliably controlled
+                by the app. Existing system backups are not
+                automatically deleted by this change.
             </p>
             <p>
-                Whether and how these files are backed up depends on
-                the operating system and the backup provider's settings
-                and capabilities.
+                Normal app updates preserve locally stored data.
+                The app provides manual import and export functions
+                for user-controlled soundboard backup and transfer.
             </p>
 
             <h3>6. Manual Import and Export</h3>
