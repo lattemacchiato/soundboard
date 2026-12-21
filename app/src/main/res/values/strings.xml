@@ -235,4 +235,10 @@
     <string name="backup_config_replace_success">Configuration replaced successfully.</string>
     <string name="backup_config_replace_error">Configuration replace failed: %1$s</string>
     <string name="backup_ok_button">OK</string>
+
+    <!-- What's New -->
+    <string name="whats_new_title">What\'s new?</string>
+    <string name="whats_new_version">Version %1$s</string>
+    <string name="whats_new_ok_button">OK</string>
+    <string name="whats_new_save_error">Could not save your confirmation. Please try again.</string>
 </resources>
