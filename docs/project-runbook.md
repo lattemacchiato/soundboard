@@ -98,6 +98,8 @@ Die neue Release-Automatisierung ist implementiert, aber noch nicht produktiv va
 
 1. Features getestet und per Squash-PR in `develop` integrieren.
 2. `develop` synchronisieren, Quality Gate ausführen, Release-Umfang prüfen.
+   Benutzerrelevante Änderungen für What's New bewerten und gegebenenfalls
+   redaktionelle Texte auf Deutsch und Englisch vorbereiten.
 3. PR `develop` → `main` mit Conventional-Commit-Titel erstellen; Pflichtchecks abwarten.
 4. Normalen Merge-Commit verwenden. Kein direkter Push nach `main`.
 
@@ -105,9 +107,14 @@ Die neue Release-Automatisierung ist implementiert, aber noch nicht produktiv va
 
 1. Release-Please-Lauf und erzeugten bzw. aktualisierten Release-PR prüfen.
 2. Automatische Synchronisierung der Gradle-Version und des Fastlane-Changelogs abwarten.
-3. PR-Diff einschließlich Release-Notes prüfen; keine unerwarteten Dateien akzeptieren.
-4. `build` und `conventional-commit` für den aktuellen Head-Commit abwarten. Ein initialer CI-Fehler vor dem Sync-Commit ist möglich; ältere Checks ersetzen keine aktuellen Checks.
-5. Release-PR per normalem Merge-Commit mergen; erfolgreichen Release-Please-Lauf, Tag und GitHub-Release kontrollieren.
+3. What's-New-Inhalte dem tatsächlich synchronisierten VersionCode zuordnen
+   oder bewusst auf Inhalte für dieses Release verzichten. Redaktionelle
+   Änderungen vor der abschließenden PR-Prüfung committen.
+   Vorgehen siehe [deployment.md](deployment.md).
+4. PR-Diff einschließlich Release-Notes und What's-New-Zuordnung prüfen;
+   keine unerwarteten Dateien akzeptieren.
+5. `build` und `conventional-commit` für den aktuellen Head-Commit abwarten. Ein initialer CI-Fehler vor dem Sync-Commit ist möglich; ältere Checks ersetzen keine aktuellen Checks.
+6. Release-PR per normalem Merge-Commit mergen; erfolgreichen Release-Please-Lauf, Tag und GitHub-Release kontrollieren.
 
 ```bash
 gh run list --workflow release-please.yml --limit 5
@@ -181,6 +188,11 @@ Verbindliche Regressionstests auf dem Galaxy Tab A:
 6. Backup-/Restore-Bildschirm und Einstellungen prüfen.
 7. Vollständiges ZIP-Backup mit Ordnersounds erstellen und außerhalb der App sichern; Restore kontrolliert durchführen und Wiedergabe prüfen. Vor einem Restore produktive Daten sichern.
 8. Release-spezifische Regressionstests durchführen und dokumentieren.
+9. What's New am tatsächlichen Release-Artefakt prüfen: korrekte Version,
+   vorgesehene lokalisierte Inhalte, Anzeige bis zur Bestätigung
+   und erneuter App-Start ohne Dialog. Bei Releases ohne zugeordnete
+   Inhalte darf kein What's-New-Dialog erscheinen.
+   Siehe [UF-08-Abnahme](testing/uf-08-acceptance.md).
 
 ### GitHub und Google Play
 
@@ -261,12 +273,14 @@ Das Runbook ist keine historische Release-Liste. Erledigte Features anhand von `
 
 - [ ] Arbeitsumgebung und Branches synchronisiert; Release-Umfang geprüft
 - [ ] Feature-PRs integriert; vollständiges Quality Gate erfolgreich
+- [ ] What's-New-Bedarf bewertet; gegebenenfalls DE-/EN-Texte vorbereitet
 - [ ] PR `develop` → `main`, Pflichtchecks grün, normaler Merge
 
 ### Release Please
 
 - [ ] PAT verfügbar; Release Please und automatische Synchronisierung erfolgreich
-- [ ] Release-PR-Diff und Fastlane-Notes geprüft
+- [ ] What's-New-Inhalte dem tatsächlichen VersionCode zugeordnet oder bewusst weggelassen
+- [ ] Release-PR-Diff, Fastlane-Notes und What's-New-Zuordnung geprüft
 - [ ] `build` und `conventional-commit` für aktuellen Head grün
 - [ ] Release-PR normal gemergt; Tag und GitHub-Release vorhanden
 
@@ -276,6 +290,7 @@ Das Runbook ist keine historische Release-Liste. Erledigte Features anhand von `
 - [ ] Signierte APK und für Play vorgesehenes AAB gebaut und geprüft
 - [ ] Version, Package-ID und Signieridentität bestätigt
 - [ ] Physisches Update und Regressionstests erfolgreich; Daten erhalten
+- [ ] What's-New-Verhalten am tatsächlichen Release-Artefakt geprüft
 - [ ] Getestete APK kopiert; SHA-256 identisch
 - [ ] GitHub-Asset hochgeladen und kontrolliert
 - [ ] Falls vorgesehen: AAB in richtigen Play-Track eingereicht; Status dokumentiert

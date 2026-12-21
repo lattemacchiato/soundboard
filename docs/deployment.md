@@ -90,11 +90,135 @@ gh workflow run sync-release-version.yml --ref main -f pr_number=42
 gh run list --workflow sync-release-version.yml --limit 5
 ```
 
-If the PR changes during synchronization, inspect its current state before retrying. Do not force-push, bypass branch protection or manually dispatch CI as a substitute for normal PR checks. Local modifications to release PRs are exceptional recovery operations.
+If the PR changes during synchronization, inspect its current state before retrying. Do not force-push, bypass branch protection or manually dispatch CI as a substitute for normal PR checks. Local modifications to release PRs are restricted to exceptional recovery
+operations and the deliberate editorial preparation of What's New content
+described below.
+
+### Prepare version-specific What's New content (UF-08)
+
+What's New is an optional, offline, user-facing release notification.
+It is independent of the generated changelog and Fastlane release notes.
+
+#### Editorial preparation
+
+Before promoting `develop` to `main`, review the intended release scope
+and decide whether the release warrants a What's New message.
+
+Prepare concise English and German texts when appropriate:
+
+- Focus on changes relevant to application users.
+- Explain practical improvements rather than implementation details.
+- Use understandable language and short paragraphs or bullet points.
+- Describe only functionality included in the release.
+- Do not accumulate messages from previous releases.
+- Do not simply copy the generated technical changelog.
+
+A release without What's New content is a valid editorial decision.
+
+#### Assign content to the actual release version
+
+After automatic release metadata synchronization has completed, determine
+the actual release version and version code. Use the synchronized release
+PR checkout, not the current `develop` version or an assumed future version.
+
+The following commands verify the version metadata:
+
+```bash
+bash scripts/sync-version.sh --print
+bash scripts/sync-version.sh --check --expect-version X.Y.Z
+```
+
+Replace `X.Y.Z` with the actual release version.
+
+Maintain the localized message in both resource files:
+
+| Language | Resource file                           |
+|----------|-----------------------------------------|
+| English  | `app/src/main/res/values/strings.xml`    |
+| German   | `app/src/main/res/values-de/strings.xml` |
+
+Use the same resource name in both files. The naming convention is
+`whats_new_v<major>_<minor>_<patch>`.
+
+For example, the English resource could contain:
+
+```xml
+<string name="whats_new_v1_8_0">Improved playback handling.\n\nThe app can now be closed from the navigation menu.</string>
+```
+
+The corresponding German resource could contain:
+
+```xml
+<string name="whats_new_v1_8_0">Verbesserte Audiowiedergabe.\n\nDie App kann jetzt über das Navigationsmenü beendet werden.</string>
+```
+
+Assign the message resource to the exact version code in:
+
+`app/src/main/java/de/lattemacchiato/soundboardng/WhatsNewContent.kt`
+
+For example:
+
+```kotlin
+private val releaseMessages: Map<Int, Int> =
+    mapOf(
+        1008000 to R.string.whats_new_v1_8_0,
+    )
+```
+
+Version 1.8.0 and its example messages are illustrative only.
+They do not define the next release version or its actual content.
+
+Retain existing mappings unless their removal is a deliberate cleanup.
+Only an exact version-code match can display a message. Older messages
+are never used as a fallback.
+
+For a release without What's New content, do not add a mapping for its
+version code. The application automatically acknowledges that version
+without displaying a dialog.
+
+#### Review and validate editorial changes
+
+Apply editorial changes to the current Release Please PR branch only
+after successful automatic metadata synchronization.
+
+Before committing:
+
+- Verify the PR identity, branch, current head and synchronization status.
+- Confirm that the assigned version code matches the release metadata.
+- Verify that both localized resources exist and are appropriate.
+- Ensure no temporary acceptance-test content or mappings remain.
+- Run the full local quality gate.
+
+Use a targeted Conventional Commit, for example:
+
+```text
+chore: prepare localized What's New content for release X.Y.Z
+```
+
+Do not manually change `version.txt`, Gradle version literals,
+the Release Please manifest, generated changelogs or release tags
+as part of this editorial operation.
+
+After pushing the editorial commit, review the complete release PR diff
+again. Verify that automatic synchronization remains valid and that all
+required checks pass for the new current head.
+
+Do not force-push or bypass branch protection. If Release Please updates
+the PR concurrently, inspect the new head and revalidate the content
+assignment before continuing.
+
+The editorial integration with the automated Release Please workflow
+has not yet been validated through an actual release. Validate branch
+permissions, commit handling, synchronization behaviour and required
+checks during the first regular release containing UF-08.
+
+Do not create an artificial release solely to validate this workflow.
 
 ## 4. Merge the release PR
 
-After synchronization and all required checks pass for the current head, use **Merge pull request** (normal merge, not squash or rebase). Release Please creates the GitHub Release and tag `vX.Y.Z`.
+After synchronization, completion of the What's New editorial decision
+and successful required checks for the current head, use
+**Merge pull request** (normal merge, not squash or rebase). Release Please creates the GitHub Release and tag `vX.Y.Z`.
 
 ```bash
 gh run list --workflow release-please.yml --limit 5
@@ -149,6 +273,22 @@ Minimum smoke test:
 5. Save the ZIP outside the app before restoring it; then restore and verify playback.
 
 Add targeted regression tests for the changes included in the release. Preserve compatibility with existing boards, audio references and supported backup formats.
+
+Verify What's New behaviour using the actual signed release artifact:
+
+- For a release with assigned content, verify the displayed version,
+  intended localized message and explicit acknowledgement.
+- Restart the application and verify that the acknowledged message
+  does not appear again.
+- For a release without assigned content, verify that no What's New
+  dialog appears.
+- Confirm that existing boards, sounds and settings remain intact.
+
+Use an installation that has not already acknowledged the tested version.
+Do not clear production application data merely to reproduce the dialog.
+
+See [UF-08 acceptance](testing/uf-08-acceptance.md) for the detailed
+feature acceptance procedure and its limitations.
 
 ## 7. Publish the tested APK to the existing GitHub Release
 

@@ -299,6 +299,112 @@ not guaranteed to be deleted by this policy change.
 Reference:
 https://developer.android.com/identity/data/autobackup
 
+## Version-Specific What's New Information (UF-08)
+
+Users should be informed about relevant application changes without having
+to consult a store listing or an external changelog. This is particularly
+important for installations distributed outside Google Play and for users
+operating the application entirely offline.
+
+The What's New dialog is an installation-local, version-specific
+notification, not a release history or a mandatory onboarding workflow.
+
+### Display and acknowledgement
+
+- **D1:** Display the dialog independently of the editing lock. Reading
+  release information does not require editing permissions.
+- **D2:** Display the dialog on both fresh installations and updates when
+  the current version has assigned content. Distinguishing installation
+  from update through package timestamps is unnecessary and could suppress
+  useful information.
+- **D3:** Compare `BuildConfig.VERSION_CODE` with the highest acknowledged
+  version code. Display `BuildConfig.VERSION_NAME` in the dialog.
+  Downgrades must not reset or reduce the acknowledgement.
+- **D4:** Store the acknowledgement in a separate SharedPreferences file,
+  `update_settings`, using the integer key
+  `last_acknowledged_version_code`. A missing value is represented by 0.
+  Persist acknowledgements synchronously using `commit()` and update the
+  application-local cached value only after successful persistence.
+  This state is not included in portable backups. Android system backup
+  remains disabled.
+- **D5:** Display only information assigned to the current version.
+  Do not accumulate messages from skipped releases or provide a permanent
+  What's New menu entry. Long-term feature documentation belongs in the
+  planned external user manual.
+- **D6:** Maintain concise, user-oriented English and German content.
+  Describe relevant improvements rather than reproducing technical
+  commit messages or generated changelogs.
+- **D7:** Automatically acknowledge a newer version without assigned
+  content. Previously acknowledged versions and downgrades require no
+  action. If automatic persistence fails, continue application startup
+  and retry on the next Activity creation.
+
+### Content and release management
+
+- **D8:** Store localized content in native Android string resources.
+  `WhatsNewContent` explicitly maps exact version codes to message
+  resource IDs. Never fall back to content from a previous release.
+  An empty mapping is valid.
+- **D9:** Content selection and localization are manual editorial release
+  preparation tasks. Assign content to the actual version code after
+  Release Please has synchronized the release metadata and before the
+  final release PR checks and approval. A release may deliberately have
+  no assigned content.
+
+Do not introduce a separate current-version constant or change the
+existing version synchronization mechanism. What's New content is
+independent of generated changelogs and Fastlane release notes.
+
+The first actual release containing UF-08 must validate the editorial
+integration with the existing Release Please workflow. Feature acceptance
+uses temporary test content instead of prematurely assigning a future
+release version.
+
+### UI and startup coordination
+
+- **D10:** Use a native Material 3 `AlertDialog` with a localized title,
+  version information, scrollable content and one OK button. Support
+  landscape orientation and increased system font sizes.
+- **D11:** Only explicit confirmation with successful persistence closes
+  the dialog. Disable dismissal through Back or outside taps. Leaving
+  the application without confirmation must not acknowledge the version.
+  On persistence failure, keep the dialog open, display a localized
+  error and allow another confirmation attempt.
+- **D12:** Give What's New priority over the existing notification
+  permission explanation. Compose the notification permission workflow
+  only after What's New processing has completed. Keep `AppScaffold`
+  composed independently of the startup dialogs. A generic dialog
+  management framework is unnecessary.
+- **D13:** Do not change playback state, audio focus, engine or service
+  lifetime as part of displaying or acknowledging release information.
+
+### Implementation and verification
+
+The implementation separates responsibilities:
+
+- `WhatsNewAction` and `determineWhatsNewAction()`: pure version and content decision logic.
+- `WhatsNewContent`: exact version-to-resource mapping.
+- `UpdateSettings`: installation-local acknowledgement persistence.
+- `SoundboardApp`: application-scoped settings instance.
+- `WhatsNewDialog`: presentation without direct persistence access.
+- `MainActivity`: startup dialog coordination.
+
+No additional dependencies, navigation destinations or dependency
+injection infrastructure are required.
+
+**D14:** Cover the pure decision logic and exact content mapping with JVM
+unit tests. Verify platform persistence, dialog behaviour, localization,
+startup ordering, lock mode, playback regression and backup independence
+on physical Android 8.1 and current Android devices.
+
+Temporary test content and mappings must not remain in the feature
+commit. Instrumented tests are not introduced as part of UF-08.
+Actual storage write failures are not covered by the JVM tests.
+
+See `docs/testing/uf-08-acceptance.md` for the acceptance procedure,
+results and test limitations, and `docs/deployment.md` for the editorial
+release preparation workflow.
+
 ## Notification: Summary Plus "Stop All"
 
 Android's standard notification layout shows at most three actions, and this app

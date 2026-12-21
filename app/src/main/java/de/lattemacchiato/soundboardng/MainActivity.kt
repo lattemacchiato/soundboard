@@ -19,18 +19,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import de.lattemacchiato.soundboardng.data.ThemeMode
+import de.lattemacchiato.soundboardng.data.UpdateSettings
 import de.lattemacchiato.soundboardng.ui.components.AppScaffold
+import de.lattemacchiato.soundboardng.ui.components.WhatsNewDialog
 import de.lattemacchiato.soundboardng.ui.theme.SoundboardTheme
 
 class MainActivity : ComponentActivity() {
@@ -64,7 +68,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    RequestNotificationPermission()
+                    StartupDialogs(app.updateSettings)
                     AppScaffold()
                 }
             }
@@ -78,6 +82,57 @@ class MainActivity : ComponentActivity() {
             (application as SoundboardApp).engine.stopAllImmediately()
         }
         super.onDestroy()
+    }
+}
+
+/**
+ * Shows startup dialogs sequentially, with What's New taking priority.
+ *
+ * The soundboard remains composed independently of these dialogs.
+ */
+@Composable
+private fun StartupDialogs(updateSettings: UpdateSettings) {
+    val versionCode = BuildConfig.VERSION_CODE
+    val messageResId = WhatsNewContent.messageResId(versionCode)
+
+    var action by remember(updateSettings, versionCode) {
+        mutableStateOf(
+            determineWhatsNewAction(
+                currentVersionCode = versionCode,
+                lastAcknowledgedVersionCode = updateSettings.lastAcknowledgedVersionCode,
+                hasContent = messageResId != null,
+            ),
+        )
+    }
+
+    var showSaveError by remember { mutableStateOf(false) }
+
+    LaunchedEffect(action) {
+        if (action == WhatsNewAction.ACKNOWLEDGE) {
+            updateSettings.acknowledge(versionCode)
+            action = WhatsNewAction.NONE
+        }
+    }
+
+    when (action) {
+        WhatsNewAction.SHOW_DIALOG -> {
+            WhatsNewDialog(
+                versionName = BuildConfig.VERSION_NAME,
+                messageResId = checkNotNull(messageResId),
+                showSaveError = showSaveError,
+                onConfirm = {
+                    if (updateSettings.acknowledge(versionCode)) {
+                        action = WhatsNewAction.NONE
+                    } else {
+                        showSaveError = true
+                    }
+                },
+            )
+        }
+
+        WhatsNewAction.ACKNOWLEDGE -> Unit
+
+        WhatsNewAction.NONE -> RequestNotificationPermission()
     }
 }
 
