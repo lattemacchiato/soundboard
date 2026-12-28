@@ -777,3 +777,47 @@ coverage.
 See `docs/development.md` for the manual regression test procedure
 and `docs/testing/uf-06-07-acceptance.md` for the recorded device
 acceptance results and accepted test limitations.
+
+## Restore-Local SAF Directory Index
+
+External ZIP restore previously listed the target directory and queried
+individual document display names for every audio file. AndroidX
+DocumentFile 1.1.0 does not cache these names, resulting in quadratic
+provider-query growth for large folders. A restore of 1,058 audio files
+(including one folder with 1,001 files) took approximately 70-72 minutes
+on the Android 8.1 reference tablet.
+
+The alternatives considered were caching DocumentFile metadata, issuing
+one batched query per file, and using a restore-local index populated
+by a batched DocumentsContract query. We chose the latter: it eliminates
+repeated directory scans and individual name queries and, importantly,
+does not silently treat detectable query failures as empty directories.
+
+The index includes all direct children, uses case-insensitive name
+matching with first-match semantics and tracks opaque document IDs
+case-sensitively. It is updated after successful creation and discarded
+at the end of the restore. No persistent cache, new dependency or
+backup-format change is needed.
+
+An index is a snapshot, not exclusive ownership of external storage.
+Before writing or registering a newly created document for rollback,
+validate its returned URI, ID and metadata, including the requested
+name, document type and known empty size for files. An unexpected
+provider result must not be written to or automatically deleted merely
+because its ID was absent from the index. Leaving an unverified empty
+document is preferable to potentially deleting existing user data.
+Rollback retains the existing conservative policy and skips directory
+deletion when an empty directory cannot be verified.
+
+Concurrent modifications by external applications are not fully
+synchronized; the implementation relies on the local Android storage
+provider's create-document contract. A fresh metadata check cannot
+eliminate all races or prove the correctness of a faulty provider.
+
+The existing SHA-256 deduplication, numbered filenames, ADD/REPLACE
+semantics, persisted SAF permissions and app-internal restore remain
+in place. On the reference tablet, the original 1,058-file restore
+completed in 61 seconds after the fix.
+
+See [SAF restore performance acceptance](docs/testing/saf-restore-performance-acceptance.md)
+for measurements, device results and test limitations.
