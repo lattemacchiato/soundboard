@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.8.0](https://github.com/lattemacchiato/soundboard/compare/v1.7.1...v1.8.0) (2026-12-29)
+
+
+### Features
+
+* add version-specific What's New dialog ([59b8ca5](https://github.com/lattemacchiato/soundboard/commit/59b8ca503e2b42497ff84e77f860d4170f261522))
+* **playback:** stop playback on task removal and add explicit exit ([7349f37](https://github.com/lattemacchiato/soundboard/commit/7349f37c847d53e7698105f1d9deadfcb1f378d3))
+
+
+### Bug Fixes
+
+* **backup:** disable Android system backup for all app data ([2b1bac9](https://github.com/lattemacchiato/soundboard/commit/2b1bac9c54f8e5817cc71177978c846d8efe5fbe))
+* optimize external SAF restore performance ([#49](https://github.com/lattemacchiato/soundboard/issues/49)) ([720f345](https://github.com/lattemacchiato/soundboard/commit/720f34508a85a1821a3ff83cc882215c2cb375ad))
+
 ## [1.7.1](https://github.com/lattemacchiato/soundboard/compare/v1.7.0...v1.7.1) (2026-12-06)
 
 

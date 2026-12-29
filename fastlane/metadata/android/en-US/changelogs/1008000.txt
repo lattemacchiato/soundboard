@@ -1,0 +1,9 @@
+Features:
+
+- add version-specific What's New dialog
+- **playback:** stop playback on task removal and add explicit exit
+
+Bug Fixes:
+
+- **backup:** disable Android system backup for all app data
+- optimize external SAF restore performance

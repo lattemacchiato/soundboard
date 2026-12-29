@@ -10,7 +10,10 @@ import androidx.annotation.StringRes
  * Previous release messages are never used as a fallback.
  */
 internal object WhatsNewContent {
-    private val releaseMessages: Map<Int, Int> = emptyMap()
+    private val releaseMessages: Map<Int, Int> =
+        mapOf(
+            1008000 to R.string.whats_new_v1_8_0,
+        )
 
     @StringRes
     fun messageResId(

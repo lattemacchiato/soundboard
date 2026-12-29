@@ -1,0 +1,10 @@
+Neue Funktionen:
+
+- Neuer Dialog „Was ist neu?“ nach einem Update.
+- App gezielt über das Menü beenden.
+- Audiowiedergabe stoppt beim Entfernen der App aus der Übersicht zuletzt verwendeter Apps.
+
+Fehlerbehebungen:
+
+- App-Daten werden nicht mehr unbeabsichtigt im Android-Systembackup mitgespeichert.
+- Deutlich schnellere Wiederherstellung von ZIP-Sicherungen auf externen Speicherorten, z. B. SD-Karten.
