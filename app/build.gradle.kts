@@ -60,8 +60,8 @@ android {
         // major * 1000000 + minor * 1000 + patch. They have to stay plain
         // literals on their own lines because F-Droid's update bot regex-parses
         // both straight out of this file (see docs/deployment.md).
-        versionCode = 1007001
-        versionName = "1.7.1"
+        versionCode = 1008000
+        versionName = "1.8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
