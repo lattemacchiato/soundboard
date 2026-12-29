@@ -21,6 +21,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -50,6 +53,7 @@ fun SoundSegmentDialog(
     }
 
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     var durationMs by remember(sound.id) {
         mutableStateOf<Long?>(null)
@@ -67,7 +71,7 @@ fun SoundSegmentDialog(
             ExoPlayer.Builder(context).build()
         }
 
-    DisposableEffect(previewPlayer, sound.uri) {
+    DisposableEffect(previewPlayer, sound.uri, lifecycleOwner) {
         val listener =
             object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -95,7 +99,20 @@ fun SoundSegmentDialog(
         previewPlayer.setMediaItem(MediaItem.fromUri(sound.uri.toUri()))
         previewPlayer.prepare()
 
+        // Segment previews are editor-local and must not continue
+        // when the application moves into the background.
+        val lifecycleObserver =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP && previewActive) {
+                    previewPlayer.stop()
+                    previewActive = false
+                }
+            }
+
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             previewPlayer.removeListener(listener)
             previewPlayer.release()
         }

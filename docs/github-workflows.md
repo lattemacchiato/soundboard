@@ -7,20 +7,24 @@ For supply-chain security, see [supply-chain.md](supply-chain.md).
 
 ## Rollout Status
 
-The automated release synchronization architecture is implemented on
-the release-automation feature branch and has passed static workflow
-validation.
+The automated release synchronization architecture was integrated into
+`develop` and `main` on 2026-12-16.
 
-Production rollout still requires:
+The following rollout steps are complete:
 
+- Local regression tests on Windows and Ubuntu.
+- Static workflow validation and GitHub CI validation.
 - Provisioning the `RELEASE_PLEASE_TOKEN` repository secret.
-- Completing local and GitHub CI validation.
-- Integrating the workflows into `develop` and `main`.
-- Activating the planned repository-wide Actions security settings.
-- Validating the complete workflow during the next actual release.
+- Integration of the workflows into `develop` and `main`.
+- Activation of the repository-wide Actions security settings.
+- Successful workflow execution after the security settings were activated.
 
-Until the new workflows reach `main`, the previous manual release
-synchronization procedure remains in effect.
+The automated release procedure is now the standard procedure.
+
+Production end-to-end validation remains pending until the next
+legitimate release. This includes authenticated release PR creation,
+automatic synchronization of derived version files, CI triggering,
+maintainer approval, merge, tagging and GitHub release creation.
 
 Do not create artificial releases solely to test the automation.
 
@@ -247,9 +251,8 @@ therefore remain controlled.
 Audit mode provides network visibility but does not enforce an
 outbound network allowlist.
 
-Repository-wide SHA-pinning enforcement and more restrictive default
-workflow permissions are planned for activation after the new
-workflows have reached `main`.
+Repository-wide SHA-pinning enforcement and restrictive default
+workflow permissions have been active since 2026-12-16.
 
 See [supply-chain.md](supply-chain.md) for the security policy and
 [secrets.md](secrets.md) for token management.

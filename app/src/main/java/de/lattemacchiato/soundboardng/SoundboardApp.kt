@@ -4,6 +4,7 @@ import android.app.Application
 import de.lattemacchiato.soundboardng.audio.SoundboardEngine
 import de.lattemacchiato.soundboardng.data.LockSettings
 import de.lattemacchiato.soundboardng.data.SoundRepository
+import de.lattemacchiato.soundboardng.data.UpdateSettings
 
 /**
  * Process-wide holder for the engine and repository.
@@ -21,4 +22,8 @@ class SoundboardApp : Application() {
     val repository: SoundRepository by lazy { SoundRepository.create(this) }
 
     val lockSettings: LockSettings by lazy { LockSettings(this) }
+
+    internal val updateSettings: UpdateSettings by lazy {
+        UpdateSettings(this)
+    }
 }

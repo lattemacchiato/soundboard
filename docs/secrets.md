@@ -341,8 +341,13 @@ The repository secret has been verified to exist. Its functional
 validity and permissions have not yet been confirmed through a
 production release operation.
 
-Integration of the new release workflows into `main` and activation
-of the planned repository security settings are still pending.
+Integration of the new release workflows into `develop` and `main`
+and activation of the repository-wide security settings were
+completed on 2026-12-16.
+
+GitHub CI and Release Please workflow execution were successfully
+validated after activation. These checks do not replace functional
+validation of authenticated release write operations.
 
 The initial token permissions, authenticated PR author validation,
 release PR labels and automatic CI triggering must be confirmed

@@ -96,42 +96,143 @@ class FullBackup(
         )
     }
 
-    private fun createExternalFolder(
+    private fun validateCreatedExternalDocument(
         parent: DocumentFile,
-        preferredName: String,
-        createdFolders: MutableList<DocumentFile>,
-    ): DocumentFile {
-        val existingDocuments = parent.listFiles()
-
-        val existing =
-            existingDocuments.firstOrNull {
-                it.name.equals(preferredName, ignoreCase = true)
-            }
-
-        if (existing != null) {
-            require(existing.isDirectory) {
-                "External storage entry is not a directory: $preferredName"
-            }
-            require(existing.canRead() && existing.canWrite()) {
-                "Existing external audio folder is not readable and writable: $preferredName"
-            }
-            return existing
+        target: DocumentFile,
+        index: RestoreDirectoryIndex,
+        expectedName: String,
+        expectDirectory: Boolean,
+    ): RestoreDirectoryIndex.Entry {
+        val uri = target.uri
+        val treeId = DocumentsContract.getTreeDocumentId(parent.uri)
+        check(
+            uri.scheme == parent.uri.scheme &&
+                uri.authority == parent.uri.authority &&
+                DocumentsContract.isTreeUri(uri) &&
+                DocumentsContract.getTreeDocumentId(uri) == treeId,
+        ) {
+            "Storage provider returned a document outside the selected tree"
         }
 
-        val existingIds =
-            existingDocuments
-                .map { DocumentsContract.getDocumentId(it.uri) }
-                .toSet()
+        val documentId = DocumentsContract.getDocumentId(uri)
+        check(
+            documentId != DocumentsContract.getDocumentId(parent.uri) &&
+                !index.containsDocumentId(documentId),
+        ) {
+            "Storage provider returned an existing document instead of creating a new one"
+        }
+
+        // The provider must create a new document. Validate its identity and
+        // metadata independently before writing or registering it for rollback.
+        val cursor =
+            resolver.query(
+                uri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    DocumentsContract.Document.COLUMN_SIZE,
+                ),
+                null,
+                null,
+                null,
+            ) ?: error("Cannot verify created external document: $expectedName")
+
+        return cursor.use {
+            check(
+                cursor.count == 1 &&
+                    cursor.moveToFirst() &&
+                    !cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING) &&
+                    cursor.extras.getString(DocumentsContract.EXTRA_ERROR).isNullOrEmpty(),
+            ) {
+                "Cannot verify created external document: $expectedName"
+            }
+
+            val actualId =
+                cursor.getString(
+                    cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
+                )
+            val actualName =
+                cursor.getString(
+                    cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                )
+            val actualMimeType =
+                cursor.getString(
+                    cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE),
+                )
+
+            check(actualId == documentId && actualName == expectedName) {
+                "Storage provider returned an unexpected external document: $expectedName -> $actualName"
+            }
+
+            check(
+                !actualMimeType.isNullOrBlank() &&
+                    (actualMimeType == DocumentsContract.Document.MIME_TYPE_DIR) == expectDirectory,
+            ) {
+                "Unexpected external document type: $expectedName"
+            }
+
+            if (!expectDirectory) {
+                val sizeColumn =
+                    cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_SIZE)
+                check(!cursor.isNull(sizeColumn) && cursor.getLong(sizeColumn) == 0L) {
+                    "Created external audio file is not empty or its size is unknown: $expectedName"
+                }
+            }
+
+            RestoreDirectoryIndex.Entry(
+                documentId = documentId,
+                name = expectedName,
+                mimeType = actualMimeType,
+            )
+        }
+    }
+
+    private fun createExternalFolder(
+        parent: DocumentFile,
+        index: RestoreDirectoryIndex,
+        preferredName: String,
+        createdFolders: MutableList<DocumentFile>,
+        directoryIndexes: MutableMap<String, RestoreDirectoryIndex>,
+    ): DocumentFile {
+        val existing = index.findByName(preferredName)
+
+        if (existing != null) {
+            require(existing.mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
+                "External storage entry is not a directory: $preferredName"
+            }
+            val uri = DocumentsContract.buildDocumentUriUsingTree(parent.uri, existing.documentId)
+            val folder =
+                DocumentFile.fromTreeUri(context, uri)
+                    ?: error("Cannot access existing external audio folder: $preferredName")
+
+            require(folder.isDirectory && folder.canRead() && folder.canWrite()) {
+                "Existing external audio folder is not readable and writable: $preferredName"
+            }
+            return folder
+        }
 
         val folder =
             parent.createDirectory(preferredName)
                 ?: error("Cannot create external audio folder: $preferredName")
 
-        check(DocumentsContract.getDocumentId(folder.uri) !in existingIds) {
-            "Storage provider returned an existing directory instead of creating a new one"
+        val entry =
+            validateCreatedExternalDocument(
+                parent = parent,
+                target = folder,
+                index = index,
+                expectedName = preferredName,
+                expectDirectory = true,
+            )
+
+        val folderIndex = readRestoreDirectoryIndex(resolver, folder.uri)
+        check(folderIndex.size == 0) {
+            "Created external audio folder is not empty: $preferredName"
         }
 
         createdFolders.add(folder)
+        index.add(entry)
+        directoryIndexes[entry.documentId] = folderIndex
         return folder
     }
 
@@ -191,6 +292,7 @@ class FullBackup(
     private fun storeExternalAudio(
         source: File,
         directory: DocumentFile,
+        index: RestoreDirectoryIndex,
         originalFilename: String,
         createdFiles: MutableList<DocumentFile>,
     ): Uri {
@@ -202,16 +304,7 @@ class FullBackup(
         var suffix = 1
 
         while (true) {
-            val existingDocuments = directory.listFiles()
-            val existingIds =
-                existingDocuments
-                    .map { DocumentsContract.getDocumentId(it.uri) }
-                    .toSet()
-
-            val existing =
-                existingDocuments.firstOrNull {
-                    it.name.equals(filename, ignoreCase = true)
-                }
+            val existing = index.findByName(filename)
 
             if (existing == null) {
                 val extension = filename.substringAfterLast('.', "").lowercase()
@@ -228,26 +321,16 @@ class FullBackup(
                         filename,
                     ) ?: error("Cannot create external audio file: $filename")
 
-                check(DocumentsContract.getDocumentId(target.uri) !in existingIds) {
-                    "Storage provider returned an existing document instead of creating a new file"
-                }
+                val entry =
+                    validateCreatedExternalDocument(
+                        parent = directory,
+                        target = target,
+                        index = index,
+                        expectedName = filename,
+                        expectDirectory = false,
+                    )
 
                 createdFiles.add(target)
-
-                if (target.name != filename) {
-                    val actualName = target.name
-
-                    if (target.delete()) {
-                        createdFiles.remove(target)
-                    } else {
-                        error("Cannot remove incorrectly named external audio file: $actualName")
-                    }
-
-                    error(
-                        "External storage provider changed the audio filename: " +
-                            "$filename -> $actualName",
-                    )
-                }
 
                 try {
                     val output =
@@ -280,11 +363,19 @@ class FullBackup(
                     throw e
                 }
 
+                index.add(entry)
                 return target.uri
             }
 
-            if (existing.isFile && hasSameContent(source, existing)) {
-                return existing.uri
+            if (existing.mimeType != DocumentsContract.Document.MIME_TYPE_DIR) {
+                val uri = DocumentsContract.buildDocumentUriUsingTree(directory.uri, existing.documentId)
+                val document =
+                    DocumentFile.fromSingleUri(context, uri)
+                        ?: error("Cannot access existing external audio file: $filename")
+
+                if (hasSameContent(source, document)) {
+                    return document.uri
+                }
             }
             filename = numberedFilename(originalFilename, suffix++)
         }
@@ -313,7 +404,15 @@ class FullBackup(
         }
 
         for (folder in createdFolders.asReversed()) {
-            deleteSafDocument(folder)
+            try {
+                // Never recursively delete an unexpected remaining document.
+                check(readRestoreDirectoryIndex(resolver, folder.uri).size == 0) {
+                    "External audio folder is not empty"
+                }
+                deleteSafDocument(folder)
+            } catch (e: Exception) {
+                failed += "${folder.uri} (${e.message ?: e.javaClass.simpleName})"
+            }
         }
 
         check(failed.isEmpty()) {
@@ -619,6 +718,13 @@ class FullBackup(
                 )
 
                 if (externalFolder != null) {
+                    val directoryIndexes = mutableMapOf<String, RestoreDirectoryIndex>()
+
+                    fun indexFor(directory: DocumentFile): RestoreDirectoryIndex =
+                        directoryIndexes.getOrPut(DocumentsContract.getDocumentId(directory.uri)) {
+                            readRestoreDirectoryIndex(resolver, directory.uri)
+                        }
+
                     val audioPaths =
                         selectedBoards
                             .flatMap { it.sounds }
@@ -634,6 +740,7 @@ class FullBackup(
                             storeExternalAudio(
                                 source = source,
                                 directory = externalFolder,
+                                index = indexFor(externalFolder),
                                 originalFilename = filename,
                                 createdFiles = createdExternalFiles,
                             )
@@ -656,8 +763,10 @@ class FullBackup(
                         val targetFolder =
                             createExternalFolder(
                                 parent = externalFolder,
+                                index = indexFor(externalFolder),
                                 preferredName = preferredName,
                                 createdFolders = createdExternalFolders,
+                                directoryIndexes = directoryIndexes,
                             )
 
                         externalFolderUris[folderPath] =
@@ -682,6 +791,7 @@ class FullBackup(
                             storeExternalAudio(
                                 source = sourceFile,
                                 directory = targetFolder,
+                                index = indexFor(targetFolder),
                                 originalFilename = sourceFile.name,
                                 createdFiles = createdExternalFiles,
                             )

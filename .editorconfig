@@ -17,3 +17,6 @@ ktlint_function_naming_ignore_when_annotated_with = Composable
 
 [*.xml]
 indent_size = 4
+
+[gradlew.bat]
+end_of_line = crlf
